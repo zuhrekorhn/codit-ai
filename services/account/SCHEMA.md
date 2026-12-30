@@ -1,6 +1,6 @@
 # account servisi — veritabanı şeması
 
-Durum: kullanılıyor. `tbl_trial_settings` henüz açılmadı, deneme ayarları şimdilik `.env` dosyasından geliyor. Veritabanı: PostgreSQL, yalnızca `account` servisine ait (`account`).
+Durum: kullanılıyor. Veritabanı: PostgreSQL, yalnızca `account` servisine ait (`account`).
 
 Bu belge `account` servisinin tablolarını anlatır: kullanıcı profilleri, çalışma alanları ve üyelikler, KVKK onay kayıtları ve ücretsiz deneme oturumları. Başka hiçbir servis bu tablolara erişmez. Diğer servisler bu bilgileri HTTP ile ya da `user.*` ve `consent.*` olaylarıyla alır.
 
@@ -217,33 +217,54 @@ Neden gizli anahtarla hash (HMAC)? Düz hash'te IP adreslerinin sayısı sınır
 
 Kurallar:
 
-- Bir cihaz bir günde 1 ücretsiz mesaj atabilir. Gün İstanbul saatiyle gece yarısı değişir.
-- Aynı IP'den bir günde en fazla 10 ücretsiz mesaj atılabilir. Aynı ofisi ya da mobil operatörü paylaşan kişiler haksız yere engellenmez, toplu deneme yapan botlar yakalanır.
+- Bir cihaz başlangıç ayarıyla günde 1 ücretsiz mesaj atabilir. Gün İstanbul saatiyle gece yarısı değişir.
+- Aynı IP'den başlangıç ayarıyla günde en fazla 10 ücretsiz mesaj atılabilir. Aynı ofisi ya da mobil operatörü paylaşan kişiler haksız yere engellenmez, toplu deneme yapan botlar yakalanır.
 - Bütün ziyaretçilerin bir gündeki ücretsiz mesajlarının toplam bir tavanı vardır. Tavan, bot saldırısına karşı maliyet sigortasıdır.
 - Sayma ve yazma tek bir kilidin (advisory lock) altında, aynı transaction'da yapılır. İki sekmeden aynı anda gelen iki mesajın ikisi birden geçemez.
 - Hata veren bir cevap en fazla 2 kez yeniden denenebilir. Yeniden deneme cihazın hakkını düşürmez. IP sınırı ya da toplam tavan doluysa yeniden denenemez.
 
 Örnek: Ayşe pazartesi bir mesaj atar, ikincisinde kayıt penceresini görür. Üye olmazsa salı günü aynı sohbete bir mesaj daha yazabilir.
 
-### Planlanan: `tbl_trial_settings` — deneme ayarları (öneri)
+### `tbl_trial_settings` — misafir ayarı
 
-Günlük ücretsiz mesaj tavanı ve IP eşiği işletme kararıdır ve zamanla değişir (ör. bot saldırısında tavan hemen düşürülür). Bu yüzden kodda değil, admin panelden değiştirilebilir bir ayarda durur.
+Misafirin yazıp yazamayacağı ve günlük sınırlar işletme kararıdır, zamanla değişir. Bot saldırısında tavanı hemen düşürebilmek için burada duruyor. Tabloda tek satır var, yönetici onu `PUT /v1/admin/account/trial-settings` ile değiştiriyor.
 
-- Şimdi: değerler yapılandırmadan (`.env`) gelir.
-- Panelin deneme ekranı yazılınca: bu tablo eklenir, admin panel değerleri `account`'un bir admin ucuyla değiştirir (`roles` içinde `admin` gerekir). Tabloda değer yoksa `.env`'deki varsayılan kullanılır.
-- Her değişiklik "kim, ne zaman, eski değer, yeni değer" bilgisiyle `tbl_audit_logs` tablosuna yazılır (ADR 0008).
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | boolean | hayır | Birincil anahtar. Yalnızca `true` olabilir, bu yüzden ikinci satır yazılamaz. |
+| `is_open` | boolean | hayır | Misafir yazabilir mi? `false` ile başlar. |
+| `messages_per_device` | integer | hayır | Bir cihazın bir günde atabileceği mesaj. 1 ile başlar, en fazla 20. |
+| `messages_per_ip` | integer | hayır | Bir IP'den bir günde atılabilecek mesaj. 10 ile başlar, en fazla 500. |
+| `daily_cap` | integer | hayır | Bütün misafirlerin bir günde atabileceği mesaj. 200 ile başlar, en fazla 5.000. |
 
-| Ayar | Açıklama | Varsayılan (öneri) |
-| --- | --- | --- |
-| `TRIAL_DAILY_CAP` | Bir günde bütün ziyaretçilere verilebilecek toplam ücretsiz mesaj | 200, yönetim belirleyecek |
-| `TRIAL_MESSAGES_PER_IP` | Aynı IP'den bir günde atılabilecek ücretsiz mesaj | 10 |
-| `TRIAL_MESSAGES_PER_DEVICE` | Bir cihazın bir günde atabileceği ücretsiz mesaj | 1 |
+`account` ayarı her istekte yeniden okuyor, önbellek tutmuyor. Böylece değişiklik hemen geçerli oluyor. Satır okunamazsa istek hata alıyor, misafir varsayılan bir değerle yazamıyor. Sınırların hiçbiri 0 olamıyor, misafiri durdurmanın yolu `is_open`. Her değişiklik eski ve yeni değerle `tbl_audit_logs`'a yazılıyor.
 
-Ayarlar az ve seyrek değiştiği için `account` bunları kısa süre (öneri: 1 dakika) önbellekte tutar, her mesajda veritabanına sormaz.
+### `tbl_signup_settings` — üyelik kuralı
+
+Üyeliğin herkese mi, yoksa yalnızca belirli e-posta alan adlarına mı açık olduğu. Tabloda tek satır var, yönetici onu `PUT /v1/admin/account/signup-settings` ile değiştiriyor.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `id` | boolean | hayır | Birincil anahtar. Yalnızca `true` olabilir, bu yüzden ikinci satır yazılamaz. |
+| `open_to` | text | hayır | `everyone` ya da `domains`. `everyone` ile başlar. |
+| `domains` | text[] | hayır | Üye olabilen alan adları, küçük harfle ve ASCII halinde. En fazla 20 tane olabilir. `open_to` `domains` ise en az bir tane olmalı. |
+
+Kurala yalnızca yeni bir kişinin profili açılırken bakıyorum. Bugünkü üyeler kural değişince de girebiliyor. `admin` rolü olan kişi kurala takılmıyor, yoksa yönetici yanlış bir alan adı yazınca kendini dışarıda bırakabilirdi. E-postayı ve doğrulanmış olup olmadığını o anda Keycloak'tan okuyorum. Keycloak'a ulaşamazsam istek 503 alıyor ve kişi reddedilmiş sayılmıyor.
+
+### `tbl_rejected_signups` — üyeliğe kabul edilmeyenler
+
+Üyelik kuralına takılan kişinin profili açılmaz, adı ve e-postası yalnızca Keycloak'ta durur. `account-worker` o kaydı silebilsin diye kişinin kimliğini burada tutuyorum.
+
+| Sütun | Tür | Boş olabilir mi | Açıklama |
+| --- | --- | --- | --- |
+| `keycloak_sub` | text | hayır | Birincil anahtar. Keycloak'taki kimlik. |
+| `rejected_at` | timestamptz | hayır | Son denemesinin zamanı. Yeniden denerse yenilenir. |
+
+Worker son denemeden 7 gün sonra kişiye yeniden bakıyor. Kişi bu arada üye olduysa ya da kural değişip adresi uygun hale geldiyse Keycloak kaydını silmiyor, yalnızca bu satırı siliyor. Kayıt formundan gelmeyen, yani elle açılan hesaba da dokunmuyor.
 
 ### `tbl_audit_logs` — yönetici işlemleri
 
-Bir yönetici üyeyi engelleyince ya da engelini kaldırınca, değişiklikle aynı transaction'da buraya bir satır yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Satırda üyenin adı ve e-postası yoktur, yalnızca kimliği vardır.
+Bir yönetici üyeyi engelleyince, engelini kaldırınca ya da bir ayarı değiştirince, değişiklikle aynı transaction'da buraya bir satır yazılır. Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Satırda üyenin adı ve e-postası yoktur, yalnızca kimliği vardır. Ayar değişikliğinde eski ve yeni değerler de yazılır. Yönetici ekleme, yetki kaldırma ve telefon sıfırlama Keycloak'ta yapıldığı için aynı transaction'a giremez. Onların satırı Keycloak'a yazmadan önce eklenir, işlem yarıda kalırsa ikinci bir satır bunu söyler. Kullanıcı raporu indirilince de dosya verilmeden önce bir satır yazılır, içinde yalnızca raporun ilk ve son günü vardır.
 
 ### `tbl_outbox` — giden olaylar
 
@@ -299,9 +320,9 @@ Aynı kullanıcı için iki istek aynı anda gelirse `keycloak_sub` UNIQUE kural
 
 ### Hesap silme
 
-1. Kullanıcı son 5 dakika içinde parolasını girmiş olmalıdır (token'daki `auth_time`); değilse arayüz onu Keycloak'ta yeniden giriş yapmaya yollar.
+1. Kullanıcı son 5 dakika içinde parolasını girmiş olmalıdır (token'daki `auth_time`); değilse arayüz onu Keycloak'ta yeniden giriş yapmaya yollar. Panelin son yöneticisi hesabını silemez, `409 last_admin` alır. Son iki yönetici aynı anda silerse istekleri bir advisory kilitle sıraya girer ve biri kalır. Keycloak cevap vermezse buna bakılamaz ve hesap silinir.
 2. Tek bir transaction içinde `deleted_at` dolar ve `user.deleted` olayı `tbl_outbox` tablosuna yazılır.
-3. `account` kullanıcıyı Keycloak'ta devre dışı bırakır ve bütün oturumlarını kapatır; kullanıcı yeni token alamaz. Bitince `identity_closed_at` dolar. Başarısız olursa `account-worker` dakikada bir yeniden dener.
+3. `account` kullanıcıyı Keycloak'ta devre dışı bırakır ve bütün oturumlarını kapatır; kullanıcı yeni token alamaz. Yöneticiyse yetkisini de alır. Bitince `identity_closed_at` dolar. Başarısız olursa `account-worker` dakikada bir yeniden dener.
 4. 25 gün sonra `account-worker` Keycloak'taki kaydı siler, başarılı olunca `tbl_users` satırındaki `display_name` ve `keycloak_sub` değerlerinin yerine kişiyi göstermeyen değerler yazar ve `identity_erased_at` dolar. Keycloak cevap vermezse bir sonraki turda yeniden dener. Satırın kendisi onay geçmişiyle birlikte kalır.
 5. Hesap silindikten 3 yıl sonra satır, çalışma alanı, üyelik ve onaylar silinir.
 6. Silinmiş hesapla gelen istekler `409 account_deleted` alır. Elde kalan erişim token'ı en fazla token ömrü kadar diğer servislerde geçerli kalır (bilinen sınır, bkz. `contracts/openapi/README.md`).
@@ -314,7 +335,7 @@ Yalnızca kayıt formundan gelen (`signup_terms` özelliği dolu) ve `tbl_users`
 
 ### Üyeyi engelleme
 
-1. Yönetici bir neden seçip üyeyi engeller. Tek bir transaction içinde `blocked_at` dolar, `is_block_pending` `true` olur ve denetim kaydı yazılır. Kendini ve silinmiş bir hesabı engelleyemez. Engelli bir yönetici, elindeki token bitmemiş olsa da bu işlemi yapamaz.
+1. Yönetici bir neden seçip üyeyi engeller. Tek bir transaction içinde `blocked_at` dolar, `is_block_pending` `true` olur ve denetim kaydı yazılır. Kendini ve silinmiş bir hesabı engelleyemez. Engelli ya da yetkisi kaldırılmış bir yönetici, elindeki token bitmemiş olsa da bu işlemi yapamaz. Başka bir yöneticiyi engelleyemez, önce yetkisinin kaldırılması gerekir. Kimin yönetici olduğu Keycloak'tan okunur, Keycloak cevap vermezse engel yine kaydedilir.
 2. `account` üyenin Keycloak'taki girişini ve oturumlarını kapatır, sonra `is_block_pending` `false` olur. Keycloak cevap vermezse engel kayıtlı kalır ve `account-worker` dakikada bir yeniden dener.
 3. Engel kaldırılınca aynı yol ters yönde işler ve üye yeniden giriş yapabilir.
 

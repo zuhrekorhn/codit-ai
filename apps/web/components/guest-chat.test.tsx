@@ -114,6 +114,32 @@ test("oturumu olan misafirden yeniden bot denetimi istenmez, sohbeti sürer", as
   expect(proveHuman).not.toHaveBeenCalled();
 });
 
+test.each([
+  [
+    "oturum açılırken",
+    {
+      [CONVERSATIONS]: [refusal(401, "unauthenticated")],
+      [START]: [refusal(403, "trial_closed")],
+    },
+    undefined,
+  ],
+  [
+    "sohbet sürerken",
+    { [`${CONVERSATIONS}/c1/messages`]: [refusal(403, "trial_closed")] },
+    chatWith({}),
+  ],
+])("misafirin yazması %s kapanmışsa üyelik önerilir", async (_, answers, saved) => {
+  replies = answers;
+  open(saved);
+
+  await ask("Merhaba");
+
+  const dialog = within(await screen.findByRole("dialog"));
+  expect(dialog.getByText(/Üye olmadan yazmak şu an kapalı/)).toBeDefined();
+  fireEvent.click(dialog.getByRole("button", { name: "Şimdi değil" }));
+  expect(box().value).toBe("Merhaba");
+});
+
 test("hak bitince üyelik önerilir, yazılan mesaj kaybolmaz", async () => {
   replies = { [`${CONVERSATIONS}/c1/messages`]: [refusal(429, "trial_exhausted")] };
   open(chatWith({}));
@@ -221,6 +247,19 @@ test("günün ücretsiz kullanımı dolduysa üye olan giriş yapabilir, yazdı�
   fireEvent.click(login);
 
   expect(takeDraft(null)).toMatchObject({ id: sent[0]!.key, text: "İkinci soru" });
+});
+
+test("mesajı uzun olan misafire yöneticinin koyduğu sınır söylenir", async () => {
+  const body = {
+    code: "validation_failed",
+    errors: [{ field: "content", code: "too_long", limit: 2_500 }],
+  };
+  replies = { [`${CONVERSATIONS}/c1/messages`]: [Response.json(body, { status: 422 })] };
+  open(chatWith({}));
+
+  await ask("Uzun bir mesaj");
+
+  expect((await screen.findByRole("alert")).textContent).toContain("en fazla 2.500 karakter");
 });
 
 test("engellenen misafire ücretsiz hakkının düşmediği söylenir", async () => {

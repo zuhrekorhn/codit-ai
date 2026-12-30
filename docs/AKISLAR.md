@@ -82,11 +82,15 @@ Ayşe onaylarını üye olurken verir. Bu ekranı yalnızca zorunlu bir onayı e
 
 **Günlük harcama sınırı dolduysa:** Aynı yerde bir kart çıkar. Sınır dolduysa kart yarın denemesini, sistem o an yoğunsa biraz beklemesini söyler. Ayşe'nin ilk mesajı ücretsiz kullanım için fazla uzunsa kart mesajı kısaltmasını önerir. Önceki mesajları olan bir sohbette ise sohbetin uzadığını söyler ve yeni sohbette yazmasını önerir.
 
+**Aynı anda çok cevap istediyse:** Ayşe'nin üç cevabı ya da görseli hâlâ hazırlanıyorsa dördüncü isteği geri döner. Kart, süren cevaplardan biri bitince yeniden denemesini söyler. Sayıyı yönetici belirler, başlangıçta 3'tür. Yönetici bir üyenin sitenin günlük sınırından kullanabileceği yüzdeyi de belirler. Başlangıçta bu sınır kapalıdır.
+
 **Bakılacak dosyalar:** [use-chat.ts](../apps/web/lib/use-chat.ts), [send_message.py](../services/chat/chat_service/application/send_message.py), [create_completion.py](../services/model/model_service/application/create_completion.py)
 
 ### Üye olmadan yazma
 
-Bu akış `GUEST_CHAT_ENABLED` ayarı açıkken çalışır. Kapalıyken ziyaretçi yalnızca giriş sayfasını görür.
+Bu akış, yönetici misafirin yazmasını açtıysa çalışır. Kapalıyken ya da ayar okunamazsa ziyaretçi yalnızca giriş sayfasını görür. Sohbet ederken kapatılırsa sonraki mesajında üyelik penceresi açılır.
+
+Yönetici üyeliği belirli e-posta alan adlarına açtıysa kural, üye ol düğmesinin yanında yazar. Adresi uymayan kişi kayıt formunu ve e-posta doğrulamasını bitirdikten sonra siteye döner, neden üye olamadığını okur ve başka bir adresle deneyebilir.
 
 | Adım | Ayşe ne yapar, ne görür | Arkada ne olur |
 | --- | --- | --- |
@@ -298,7 +302,7 @@ Kullanım sayıları `usage`'da kalır, çünkü içinde mesaj yoktur.
 | 4 | Girmediyse Keycloak'ın sayfasında parolasını yeniden yazar ve silme ekranına döner. Ekran hesabın henüz silinmediğini söyler, düğmeye bir kez daha basar. | Açık kalmış bir bilgisayarda başkası hesabı silemesin diye parola istenir. |
 | 5 | Açılış sayfasında "Hesabın silindi ve oturumun kapandı." yazısını görür. | Aşağıdaki tablo başlar. |
 
-**Bir şey ters giderse:** Parolası doğrulanmazsa ya da silme başarısız olursa ekran nedenini söyler. Hesap durur, Ayşe yeniden deneyebilir.
+**Bir şey ters giderse:** Parolası doğrulanmazsa ya da silme başarısız olursa ekran nedenini söyler. Hesap durur, Ayşe yeniden deneyebilir. Ayşe panelin tek yöneticisiyse hesabını silemez, ekran önce başka birini yönetici yapmasını söyler.
 
 ### Sildikten sonra
 
@@ -331,12 +335,17 @@ Bu akışta Ayşe bir admin. Panel siteden ayrı bir adreste açılır.
 | --- | --- | --- |
 | 1 | Panelin adresini açar, karşısına doğrudan parola sayfası çıkar. | Oturumu olmadığı için panel onu Keycloak'ın sayfasına yollar. Sayfanın başlığı "Yönetim paneline giriş", "Üye ol" bölümü burada görünmez. |
 | 2 | Parolasını yazar. Sitede oturumu açık olsa da parola sorulur. | Panel, parolanın bu giriş sırasında yazıldığına bakar. |
-| 3 | Katalogdaki modelleri durumları, fiyatları ve kurallarıyla görür. Modeli adına ya da koduna göre arar, listeyi duruma göre süzer. Bir modelin sayfasında "Dene" düğmesine basınca model kısa bir mesaja cevap verir, denemenin token sayısı ve tutarı da yazar. Aynı sayfada modeli onay vererek açar ya da kapatır. Bir kuralda kullanılan modeli kapatamaz, sayfa hangi kurallarda olduğunu yazar. Modelin adını, yeteneklerini ve token sınırlarını düzenler. Yeni model eklerken adını yazar, tanınan modelin bilgileri ve fiyatı forma kendiliğinden gelir. Fiyatı resmi sayfayla karşılaştırdığını işaretleyip kaydeder, model test durumunda başlar. Sağlayıcılar sayfasında her firmanın bu ayki harcamasını ve hata oranını görür, isterse bir firmanın bütün modellerini birlikte kapatır ve sonra birlikte açar. Aynı firmaya en çok üç API anahtarı ekler, her birinin bu ay ne harcadığını görür, birini kapatır ya da siler. Bir modeli açan son anahtarı kapatmak isterse sayfa önce hangi modellerin kapanacağını yazar. Bir modeli yalnızca seçtiği anahtarlarda kullandırabilir. Modelin fiyat geçmişini görür ve yeni fiyat ekler. Sağlayıcı fiyatını değiştirirse sistem bunu kendisi kaydeder ve Dashboard'un üstünde sarı bir kutuda gösterir. Ayşe "Gördüm" diyene kadar kutu kalır. Dashboard'da "Denemeler ve kontroller" satırına basınca paranın hangi işe ve hangi ölçüme gittiğini görür, oradan isteklerin tek tek kaydını açar. Sistem yeni fiyattan emin olamazsa kaydetmeden önce Ayşe'ye sorar. Sağlayıcı uzun girişte zam yapıyorsa sınırı ve zamlı fiyatları da yazar. Yeni fiyat hemen ya da seçtiği tarihte başlar, eski cevapların maliyeti değişmez. Kurallar sayfasında "Otomatik" seçilince hangi modelin cevaplayacağını ve yedeğini değiştirir. İsterse kod, çeviri, matematik gibi sekiz soru türünün her birine ayrı model verir, "Kapat" ile genel modele döner. İşlem geçmişinde kimin ne zaman neyi değiştirdiğini okur. Kullanıcılar sayfasında üyeyi arar, kredisini ve kredi hareketlerini görür. Üyeye nedenini yazarak kredi verir ya da verilen kredinin kalanını geri alır. Üyenin mesajlarını göremez. Gerekirse üyeyi engeller. Şikâyetler sayfasında üyelerin hangi modelin cevabını neden şikâyet ettiğini okur ve baktığını işaretler. Cevabın kendisini orada da göremez. Kota ve limitler sayfasında bugünkü harcamanın sınırlara ne kadar yaklaştığını görür ve sınırları değiştirir. | Panel, token'ında admin rolü olup olmadığına bakar. Siteye hiç girmemişse `account` profilini açar. |
-| 4 | "Çıkış yap" düğmesine basar, parola sayfasına döner. | Keycloak'taki oturumu kapanır. Sitedeki oturumu da en geç 5 dakika içinde kapanır. Siteden çıkınca panel de aynı şekilde kapanır. |
+| 3 | Telefonundaki doğrulama uygulamasının gösterdiği 6 haneli kodu yazar. İlk girişinde önce telefonunu tanıtır: uygulamayı yükler, sayfadaki kareyi okutur ve çıkan kodu yazar. | Keycloak kodun girildiğini token'a yazar. Servisler her yönetici isteğinde buna bakar, kod girilmemişse isteği reddeder. |
+| 4 | Katalogdaki modelleri durumları, fiyatları ve kurallarıyla görür. Modeli adına ya da koduna göre arar, listeyi duruma göre süzer. Bir modelin sayfasında "Dene" düğmesine basınca model kısa bir mesaja cevap verir, denemenin token sayısı ve tutarı da yazar. Aynı sayfada modeli onay vererek açar ya da kapatır. Bir kuralda kullanılan modeli kapatamaz, sayfa hangi kurallarda olduğunu yazar. Modelin adını, yeteneklerini ve token sınırlarını düzenler. Yeni model eklerken adını yazar, tanınan modelin bilgileri ve fiyatı forma kendiliğinden gelir. Fiyatı resmi sayfayla karşılaştırdığını işaretleyip kaydeder, model test durumunda başlar. Sağlayıcılar sayfasında her firmanın bu ayki harcamasını ve hata oranını görür, isterse bir firmanın bütün modellerini birlikte kapatır ve sonra birlikte açar. Aynı firmaya en çok üç API anahtarı ekler, her birinin bu ay ne harcadığını görür, birini kapatır ya da siler. Bir modeli açan son anahtarı kapatmak isterse sayfa önce hangi modellerin kapanacağını yazar. Bir modeli yalnızca seçtiği anahtarlarda kullandırabilir. Modelin fiyat geçmişini görür ve yeni fiyat ekler. Sağlayıcı fiyatını değiştirirse sistem bunu kendisi kaydeder ve Dashboard'un üstünde sarı bir kutuda gösterir. Ayşe "Gördüm" diyene kadar kutu kalır. Dashboard'da "Denemeler ve kontroller" satırına basınca paranın hangi işe ve hangi ölçüme gittiğini görür, oradan isteklerin tek tek kaydını açar. Sistem yeni fiyattan emin olamazsa kaydetmeden önce Ayşe'ye sorar. Sağlayıcı uzun girişte zam yapıyorsa sınırı ve zamlı fiyatları da yazar. Yeni fiyat hemen ya da seçtiği tarihte başlar, eski cevapların maliyeti değişmez. Kurallar sayfasında "Otomatik" seçilince hangi modelin cevaplayacağını ve yedeğini değiştirir. İsterse kod, çeviri, matematik gibi sekiz soru türünün her birine ayrı model verir, "Kapat" ile genel modele döner. İşlem geçmişinde kimin ne zaman neyi değiştirdiğini okur. Kullanıcılar sayfasında üyeyi arar, kredisini ve kredi hareketlerini görür. Üyeye nedenini yazarak kredi verir ya da verilen kredinin kalanını geri alır. Üyenin mesajlarını göremez. Gerekirse üyeyi engeller. Şikâyetler sayfasında üyelerin hangi modelin cevabını neden şikâyet ettiğini okur ve baktığını işaretler. Cevabın kendisini orada da göremez. Kota ve limitler sayfasında bugünkü harcamanın sınırlara ne kadar yaklaştığını görür ve sınırları değiştirir. | Panel, token'ında admin rolü olup olmadığına bakar. Siteye hiç girmemişse `account` profilini açar. |
+| 5 | "Çıkış yap" düğmesine basar, parola sayfasına döner. | Keycloak'taki oturumu kapanır. Sitedeki oturumu da en geç 5 dakika içinde kapanır. Siteden çıkınca panel de aynı şekilde kapanır. |
 
 Panel 1 saat boş kalınca ya da girişten 12 saat sonra kendiliğinden kapanır.
 
-**Admin olmayan biri girerse:** Giriş tamamlanır, ama yalnızca "Bu hesabın yönetim paneline yetkisi yok." yazısını ve çıkış düğmesini görür. Servisler de onun token'ıyla gelen admin isteklerini reddeder.
+**Telefonunu kaybederse:** Sunucuya erişen biri bir komutla telefonunu ve parolasını siler, açık oturumları da kapanır. Ayşe "Parolanı mı unuttun?" bağlantısıyla yeni parola koyar, sonra panele girip yeni telefonunu tanıtır.
+
+**Aynı tarayıcıda siteye başka bir hesapla girdiyse:** Sayfa hangi hesabın açık olduğunu yazar ve önce siteden çıkmasını ister.
+
+**Admin olmayan biri girerse:** Ona kod sorulmaz. Giriş tamamlanır, ama yalnızca "Bu hesabın yönetim paneline yetkisi yok." yazısını ve çıkış düğmesini görür. Servisler de onun token'ıyla gelen admin isteklerini reddeder.
 
 **Başka bir hesapla girmek isterse:** Keycloak'ın sayfasında "Başka bir hesapla giriş yap" düğmesine basar. Sitede açık olan önceki hesabın oturumu en geç 5 dakika içinde kapanır.
 
@@ -354,7 +363,7 @@ Bu akışta Ayşe sıradan bir üye, isteği denetime takılıyor.
 
 **Hangi konuya takıldığı söylenmez.** Konuyu söylemek metni yumuşatıp eşiği deneyerek atlatmayı kolaylaştırırdı.
 
-**Kendine zarar verme konusunda:** Hata satırının altında, ayrı ve sakin bir satırda ALO 183 Sosyal Destek Hattı'nın numarası görünür. Cümle koşulludur ("Bu konu seninle ya da bir yakınınla ilgiliyse"), çünkü yanlışlıkla engellenen birine bir durum atfetmemek gerekir.
+**Kendine zarar verme konusunda:** Hata satırının altında, ayrı ve sakin bir satırda ALO 183 Sosyal Destek Hattı'nın numarası görünür. Cümle koşulludur ("Bu konu seninle ya da bir yakınınla ilgiliyse"), çünkü yanlışlıkla engellenen birine bir durum atfetmemek gerekir. Eklediği görsel bu konuda engellenirse numara görselin hata satırının altında da çıkar.
 
 **Misafirde:** Aynı akış işler, tek farkı ücretsiz hakkının düşmediğini okumasıdır. Denetim hak düşmeden önce çalışır.
 
@@ -372,6 +381,8 @@ Bu akışta Ayşe yönetici, Mehmet sistemi kötüye kullanan bir üye.
 | 2 | Üç nedenden birini seçip onaylar. | `account` engeli ve kimin koyduğunu kaydeder. Sonra Mehmet'in Keycloak'taki girişini ve oturumlarını kapatır. |
 | 3 | Mehmet'in adının yanında, üye listesinde de "Engelli" yazısını görür. İşlem geçmişinin "Kullanıcılar" sekmesinde kaydı bulur. | Mehmet'in sohbetleri ve kredisi yerinde durur. |
 | 4 | İsterse "Engeli kaldır" düğmesine basar. | Mehmet yeniden giriş yapabilir. |
+
+**Mehmet yöneticiyse:** Engellenmez. Ayşe önce yönetici yetkisinin kaldırılması gerektiğini okur.
 
 **Mehmet ne yaşar:** Açık sayfası en geç 5 dakika içinde çalışmaz olur. Giriş yapmak isteyince hesabının kapalı olduğunu okur. Engellenme nedeni ona gösterilmez.
 

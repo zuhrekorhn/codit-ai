@@ -190,6 +190,28 @@ def test_gune_ve_konuya_gore_suzulur(
     assert _ids(admin_client.get(URL, params=params).json()) == found
 
 
+def test_islemi_yapana_gore_suzulur(admin_client: TestClient, empty_database_url: str) -> None:
+    other = uuid.UUID("018f0000-0000-7000-8000-000000000002")
+    system: dict[str, Any] = {"actor_type": "system", "actor_user_id": None, "actor_roles": []}
+    _store(
+        empty_database_url,
+        _row(1, actor_user_id=other),
+        _row(2),
+        _row(3, **system),
+        _row(4, actor_user_id=other, action="routing_rule.updated"),
+        _row(5, actor_user_id=other),
+    )
+
+    first = admin_client.get(URL, params={"actor_user_id": str(other), "limit": 2}).json()
+    rest = {"actor_user_id": str(other), "limit": 2, "cursor": first["next_cursor"]}
+    rules = {"actor_user_id": str(other), "topic": "rules"}
+
+    assert _ids(first) == [5, 4]
+    assert _ids(admin_client.get(URL, params=rest).json()) == [1]
+    assert _ids(admin_client.get(URL, params=rules).json()) == [4]
+    assert _ids(admin_client.get(URL, params={"actor_user_id": str(uuid.uuid4())}).json()) == []
+
+
 def test_suzgec_sonraki_sayfada_da_gecerli(
     admin_client: TestClient, empty_database_url: str
 ) -> None:

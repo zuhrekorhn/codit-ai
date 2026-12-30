@@ -180,7 +180,7 @@ Olay dinleyen her servisin tek bir kuyruğu var. Kuyruğun adı `<servis>.events
 | `usage.events` | `user.deleted`, `message.completed`, `message.failed`, `media.completed`, `media.failed`, `model.tried` |
 | `media-jobs.events` | `user.deleted`, `conversation.purged`, `conversation.files_attached` |
 
-`account` hiçbir olayı dinlemediği için onun kuyruğu yok. Bir olayı iki servis dinliyorsa RabbitMQ olayın birer kopyasını iki kuyruğa da koyar.
+`account` ve `model` hiçbir olayı dinlemedikleri için onların olay kuyruğu yok. Worker'ları yalnızca `account-worker.alive` ve `model-worker.alive` kuyruklarını dinler. Bu kuyruklara hiçbir olay gelmez. Panel, dinleyen olup olmadığına bakarak worker'ın açık olduğunu anlar ([ADR 0023](../../docs/adr/0023-sistem-sagligi.md)). Bir olayı iki servis dinliyorsa RabbitMQ olayın birer kopyasını iki kuyruğa da koyar.
 
 Kuyruklar quorum türündedir. Bu tür kuyruklar diske yazılır, RabbitMQ yeniden başlasa da içlerindeki olaylar kaybolmaz.
 

@@ -4,7 +4,7 @@ import { logError } from "@codit/bff/log";
 
 import type { gatewayClient } from "./bff";
 import type { DateRange } from "./date-range";
-import type { BILLING_TOPICS, MODEL_TOPICS } from "./list-filters";
+import type { ACCOUNT_TOPICS, BILLING_TOPICS, CHAT_TOPICS, MODEL_TOPICS } from "./list-filters";
 import { type LoadFailure, loadFailureOf } from "./load-failure";
 import { loadMenus, OFFERS_HREF } from "./offers";
 import { loadUser } from "./user-account";
@@ -14,11 +14,13 @@ const PAGE_SIZE = 50;
 
 type Client = ReturnType<typeof gatewayClient>;
 // Her servis kendi kaydını tutar (ADR 0008).
-export type AuditQuery = { range?: DateRange } & (
+// actor: yalnızca bu yöneticinin yaptıkları.
+export type AuditQuery = { range?: DateRange; actor?: string } & (
   | { source: "model"; topic?: (typeof MODEL_TOPICS)[number]["value"] }
   | { source: "billing"; topic?: (typeof BILLING_TOPICS)[number]["value"] }
-  | { source: "account" }
-  | { source: "chat" }
+  | { source: "account"; topic?: (typeof ACCOUNT_TOPICS)[number]["value"] }
+  | { source: "chat"; topic?: (typeof CHAT_TOPICS)[number]["value"] }
+  | { source: "media-jobs" }
 );
 
 type Page = { logs: AuditLog[]; nextCursor: string | null };
@@ -30,7 +32,7 @@ export async function loadAuditLogs(
   wanted: AuditQuery,
   cursor?: string,
 ): Promise<LoadedLogs> {
-  const page = { limit: PAGE_SIZE, cursor, ...wanted.range };
+  const page = { limit: PAGE_SIZE, cursor, actor_user_id: wanted.actor, ...wanted.range };
   try {
     const { data, response } = await readPage(client, wanted, page);
     if (data) return { status: "ready", logs: data.items, nextCursor: data.next_cursor };
@@ -42,12 +44,19 @@ export async function loadAuditLogs(
   }
 }
 
-function readPage(client: Client, wanted: AuditQuery, page: { limit: number; cursor?: string }) {
+type PageQuery = { limit: number; cursor?: string; actor_user_id?: string };
+
+function readPage(client: Client, wanted: AuditQuery, page: PageQuery) {
   if (wanted.source === "account") {
-    return client.GET("/v1/admin/account/audit-logs", { params: { query: page } });
+    const query = { ...page, topic: wanted.topic };
+    return client.GET("/v1/admin/account/audit-logs", { params: { query } });
   }
   if (wanted.source === "chat") {
-    return client.GET("/v1/admin/chat/audit-logs", { params: { query: page } });
+    const query = { ...page, topic: wanted.topic };
+    return client.GET("/v1/admin/chat/audit-logs", { params: { query } });
+  }
+  if (wanted.source === "media-jobs") {
+    return client.GET("/v1/admin/media-jobs/audit-logs", { params: { query: page } });
   }
   if (wanted.source === "billing") {
     const query = { ...page, topic: wanted.topic };
@@ -72,11 +81,36 @@ export async function loadBillingTargets(client: Client, logs: AuditLog[]): Prom
 
 // Hesap servisinin kayıtlarındaki üyelerin adları. Sayfada az sayıda üye olur, tek tek okunur.
 export async function loadUserTargets(client: Client, logs: AuditLog[]): Promise<Targets> {
-  const ids = [...new Set(logs.map((log) => log.target_id))];
-  const users = await Promise.all(ids.map((id) => loadUser(client, id)));
+  // Ayar değişikliğinin hedefi bir üye değildir.
+  const aboutUsers = logs.filter((log) => log.target_type === "user");
+  const ids = [...new Set(aboutUsers.map((log) => log.target_id))];
+  const users = await readUsers(client, ids);
+  return new Map([...users].map(([id, { display_name: name }]) => [id, { name }]));
+}
+
+// İşlemleri yapan yöneticilerin adları. Bakan kişinin yerinde "Sen" yazar, adı okunmaz.
+// Hesabını silen herkesin adı aynıdır. Karışmasınlar diye onlarda kısa kimlik kalır.
+export async function loadActorNames(
+  client: Client,
+  logs: AuditLog[],
+  selfId: string,
+): Promise<Map<string, string>> {
+  const ids = new Set(logs.map((log) => log.actor_user_id).filter((id) => id !== null));
+  ids.delete(selfId);
+  const users = [...(await readUsers(client, [...ids]))];
   return new Map(
-    users.flatMap((loaded, index) =>
-      loaded.status === "ready" ? [[ids[index]!, { name: loaded.user.display_name }] as const] : [],
+    users
+      .filter(([, user]) => user.deleted_at === null)
+      .map(([id, user]) => [id, user.display_name]),
+  );
+}
+
+// Okunamayan kişi sonuçta olmaz.
+async function readUsers(client: Client, ids: string[]) {
+  const found = await Promise.all(ids.map((id) => loadUser(client, id)));
+  return new Map(
+    found.flatMap((loaded, index) =>
+      loaded.status === "ready" ? [[ids[index]!, loaded.user] as const] : [],
     ),
   );
 }

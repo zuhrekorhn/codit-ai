@@ -10,6 +10,7 @@ from codit_platform.audit import audit_logs_table
 from codit_platform.db import NAMING_CONVENTION
 from codit_platform.outbox import outbox_table
 from sqlalchemy import (
+    ARRAY,
     UUID,
     Boolean,
     CheckConstraint,
@@ -17,11 +18,13 @@ from sqlalchemy import (
     DateTime,
     ForeignKey,
     Index,
+    Integer,
     MetaData,
     Table,
     Text,
     false,
     func,
+    text,
 )
 
 metadata = MetaData(naming_convention=NAMING_CONVENTION)
@@ -142,9 +145,50 @@ trial_messages = Table(
 )
 Index("ix_tbl_trial_messages_created_at", trial_messages.c.created_at)
 
+# Misafirin yazma ayarı ve günlük sınırları. Tek satırlıktır, başlangıç değerini migration yazar.
+trial_settings = Table(
+    "tbl_trial_settings",
+    metadata,
+    # Yalnızca true olabilir, bu yüzden ikinci bir satır yazılamaz.
+    Column("id", Boolean, primary_key=True, server_default=text("true")),
+    Column("is_open", Boolean, nullable=False),
+    Column("messages_per_device", Integer, nullable=False),
+    Column("messages_per_ip", Integer, nullable=False),
+    Column("daily_cap", Integer, nullable=False),
+    CheckConstraint("id", name="single_row"),
+    CheckConstraint("messages_per_device BETWEEN 1 AND 20", name="messages_per_device"),
+    CheckConstraint("messages_per_ip BETWEEN 1 AND 500", name="messages_per_ip"),
+    CheckConstraint("daily_cap BETWEEN 1 AND 5000", name="daily_cap"),
+)
+
+# Üyelik kime açık. Tek satırlıktır, başlangıç değerini migration yazar.
+signup_settings = Table(
+    "tbl_signup_settings",
+    metadata,
+    Column("id", Boolean, primary_key=True, server_default=text("true")),
+    Column("open_to", Text, nullable=False),
+    Column("domains", ARRAY(Text), nullable=False),
+    CheckConstraint("id", name="single_row"),
+    CheckConstraint("open_to IN ('everyone', 'domains')", name="open_to"),
+    # Boş liste "kimse" ya da "herkes" diye okunabilirdi, bu yüzden kısıtlıyken boş olamaz.
+    CheckConstraint(
+        "cardinality(domains) <= 20 AND (open_to = 'everyone' OR cardinality(domains) >= 1)",
+        name="domains",
+    ),
+)
+
+# Üyeliğe kabul edilmeyen kişiler. Adları ve e-postaları yalnızca Keycloak'ta durur, worker bu
+# listeye bakıp oradaki kaydı siler.
+rejected_signups = Table(
+    "tbl_rejected_signups",
+    metadata,
+    Column("keycloak_sub", Text, primary_key=True),
+    _timestamp("rejected_at"),
+)
+
 # Giden olaylar (user.registered, user.deleted). Tanımı libs/platform'da,
 # bütün servislerde aynı. Olayı iş verisiyle aynı transaction'da write_event yazar.
 outbox = outbox_table(metadata)
 
-# Yöneticilerin üyeler üzerindeki işlemleri (ADR 0008).
+# Yöneticilerin üyeler ve ayarlar üzerindeki işlemleri (ADR 0008).
 audit_logs = audit_logs_table(metadata)

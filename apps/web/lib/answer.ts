@@ -63,7 +63,9 @@ export type AnswerEvent =
   // Soru kaydedildi ama cevap üretilemedi.
   | { type: "failed"; code: string }
   // Soru kaydedilmedi, kullanıcı yeniden gönderebilir.
-  | { type: "rejected"; code: string };
+  | ({ type: "rejected" } & Refusal);
+// limit: mesaj uzunsa izin verilen en fazla karakter.
+export type Refusal = { code: string; limit?: number };
 
 const ATTEMPT_WAITS_MS = [0, 1000, 3000];
 // Arayüzün sunucusu 30 saniyede vazgeçiyor, tarayıcı ondan biraz uzun bekler.
@@ -143,7 +145,7 @@ async function* answerTo(
     } else if ("status" in reply) {
       yield* outcome(reply);
     } else {
-      yield { type: "rejected", code: reply.code };
+      yield { type: "rejected", ...reply };
     }
     return;
   }
@@ -225,7 +227,7 @@ type Reply =
   | { messageId: string }
   // Aynı anahtarlı ilk isteğin cevabı bitmiş.
   | Message
-  | { code: string };
+  | Refusal;
 
 type Options = { parseAs: "stream"; signal: AbortSignal };
 type Result = {
@@ -241,7 +243,7 @@ async function reach(request: (options: Options) => Promise<Result>): Promise<Re
     const { data, error, response } = await request({ parseAs: "stream", signal: waiting.signal });
     // 502 ve 504: istek servise ulaşmadı ya da cevabı yolda kayboldu.
     if ([502, 504].includes(response.status)) return "unreachable";
-    if (!data) return inProgress(error) ?? { code: codeOf(error) };
+    if (!data) return inProgress(error) ?? refusalOf(error);
     const isJson = response.headers.get("content-type")?.startsWith("application/json");
     return isJson ? ((await new Response(data).json()) as Message) : data;
   } catch {
@@ -353,7 +355,7 @@ async function* rejectedAs(code: string): AsyncGenerator<AnswerEvent> {
   yield { type: "rejected", code };
 }
 
-type Problem = { code?: string; message_id?: string; errors?: { code: string }[] } | undefined;
+type Problem = { code?: string; message_id?: string; errors?: Refusal[] } | undefined;
 
 function inProgress(error: unknown) {
   const problem = error as Problem;
@@ -365,6 +367,11 @@ function inProgress(error: unknown) {
 function codeOf(error: unknown) {
   const problem = error as Problem;
   return problem?.errors?.[0]?.code ?? problem?.code ?? "unknown";
+}
+
+function refusalOf(error: unknown): Refusal {
+  const limit = (error as Problem)?.errors?.[0]?.limit;
+  return { code: codeOf(error), ...(limit !== undefined && { limit }) };
 }
 
 function sleep(ms: number) {

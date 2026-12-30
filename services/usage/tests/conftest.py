@@ -76,6 +76,15 @@ def api_settings(database_url: str) -> UsageApiSettings:
             "USAGE_DATABASE_URL": database_url,
             "KEYCLOAK_URL": "http://127.0.0.1:1",
             "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
+            "ACCOUNT_URL": "http://127.0.0.1:1",
+            "CHAT_URL": "http://127.0.0.1:1",
+            "MODEL_URL": "http://127.0.0.1:1",
+            "BILLING_URL": "http://127.0.0.1:1",
+            "USAGE_URL": "http://127.0.0.1:1",
+            "MEDIA_JOBS_URL": "http://127.0.0.1:1",
+            "LITELLM_URL": "http://127.0.0.1:1",
+            "RABBITMQ_METRICS_URL": "http://127.0.0.1:1",
+            "KEYCLOAK_HEALTH_URL": "http://127.0.0.1:1",
         }
     )
 
@@ -84,7 +93,12 @@ class _FakeVerifier:
     """İmzayı geçerli sayar ve token'da bu rollerin yazdığını söyler."""
 
     def __init__(self, roles: list[str]) -> None:
-        self._claims = {"uid": str(uuid.uuid4()), "wids": [str(uuid.uuid4())], "roles": roles}
+        self._claims = {
+            "uid": str(uuid.uuid4()),
+            "wids": [str(uuid.uuid4())],
+            "roles": roles,
+            "acr": "mfa",
+        }
 
     async def verify(self, token: str) -> dict[str, Any]:
         return {"sub": "kc", **self._claims}

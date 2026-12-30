@@ -35,9 +35,11 @@ export { creditsOf, millicreditsOf } from "./credits";
 // Arayüzün adıyla kullandığı account ve chat türleri.
 type AccountSchemas = AccountComponents["schemas"];
 export type ConsentType = AccountSchemas["ConsentType"];
+export type AdminAccount = AccountSchemas["AdminAccount"];
 export type AdminUser = AccountSchemas["AdminUser"];
 export type AdminUserBlock = AccountSchemas["AdminUserBlock"];
 export type AdminUserDetail = AccountSchemas["AdminUserDetail"];
+export type SignupSettings = AccountSchemas["SignupSettings"];
 export type TrialSettings = AccountSchemas["TrialSettings"];
 type BillingSchemas = BillingComponents["schemas"];
 export type CreditsPerUsd = BillingSchemas["CreditsPerUsd"];
@@ -72,6 +74,7 @@ export type MessageFile = ChatSchemas["MessageFile"];
 // Sitenin görsel oluştururken kullandığı türler.
 type MediaJobsSchemas = MediaJobsComponents["schemas"];
 export type MediaEstimate = MediaJobsSchemas["MediaEstimate"];
+export type UploadSettings = MediaJobsSchemas["UploadSettings"];
 export type ImageOptions = MediaEstimate["options"];
 
 // Sitenin ve yönetim panelinin kullandığı model türleri.
@@ -86,6 +89,8 @@ export type PriceAmounts = ModelSchemas["PriceAmounts"];
 export type PriceChange = ModelSchemas["PriceChange"];
 export type TryResult = ModelSchemas["TryResult"];
 export type Price = ModelSchemas["Price"];
+export type ModerationTopic = ModelSchemas["ModerationTopic"];
+export type ModerationBlock = ModelSchemas["ModerationBlock"];
 export type RoutingRule = ModelSchemas["RoutingRule"];
 export type SystemPrompt = ModelSchemas["SystemPrompt"];
 export type EvalRun = ModelSchemas["EvalRun"];
@@ -117,3 +122,8 @@ export type WorkspaceUsage = UsageSchemas["WorkspaceUsage"];
 export type TrialUsage = UsageSchemas["TrialUsage"];
 export type KeyUsage = UsageSchemas["KeyUsage"];
 export type UsageCounts = UsageSchemas["UsageCounts"];
+export type SystemHealth = UsageSchemas["SystemHealth"];
+export type HealthStatus = UsageSchemas["HealthStatus"];
+export type ServiceHealth = UsageSchemas["ServiceHealth"];
+export type DependencyHealth = UsageSchemas["DependencyHealth"];
+export type QueueHealth = UsageSchemas["QueueHealth"];

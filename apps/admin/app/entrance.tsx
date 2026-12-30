@@ -7,11 +7,12 @@ import { redirect } from "next/navigation";
 
 import type { Access } from "@/lib/access";
 
-type Props = { access: Exclude<Access, "ready">; loginFailed?: boolean };
+type Props = { access: Exclude<Access, "ready">; loginFailed?: boolean; isRejected?: boolean };
 
 export function Entrance(props: Props) {
   // Giriş tamamlanamadıysa yeniden yollamam. Hata sürerse tarayıcı iki sayfa arasında dönüp dururdu.
-  if (props.access === "anonymous" && !props.loginFailed) redirect("/auth/login");
+  if (props.access === "anonymous" && !props.loginFailed && !props.isRejected)
+    redirect("/auth/login");
   return (
     <main className="flex min-h-dvh flex-col items-center justify-center gap-6 p-6 text-center">
       <h1 className="text-4xl font-semibold tracking-tight">Yönetim paneli</h1>
@@ -20,12 +21,16 @@ export function Entrance(props: Props) {
   );
 }
 
-function Content({ access }: Props) {
+function Content({ access, isRejected }: Props) {
   switch (access) {
     case "anonymous":
       return (
         <>
-          <Alert>Giriş tamamlanamadı. Tekrar dener misin?</Alert>
+          <Alert>
+            {isRejected
+              ? "Bu hesabın yönetim paneline yetkisi yok."
+              : "Giriş tamamlanamadı. Tekrar dener misin?"}
+          </Alert>
           <LinkButton href="/auth/login">Giriş yap</LinkButton>
         </>
       );
@@ -35,6 +40,13 @@ function Content({ access }: Props) {
           <Alert>Bu hesabın yönetim paneline yetkisi yok.</Alert>
           <p className="text-muted-foreground">Buradan çıkış yaparsan siteden de çıkmış olursun.</p>
           <LogoutButton />
+        </>
+      );
+    case "code-missing":
+      return (
+        <>
+          <Alert>Panele girmek için paroladan sonra telefonundaki kodla da onay vermelisin.</Alert>
+          <LinkButton href="/auth/login">Yeniden giriş yap</LinkButton>
         </>
       );
     case "preparing":

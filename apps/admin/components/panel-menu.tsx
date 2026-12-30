@@ -10,6 +10,7 @@ import {
   Flag,
   FlaskConical,
   Gauge,
+  HeartPulse,
   History,
   LayoutDashboard,
   type LucideIcon,
@@ -17,6 +18,8 @@ import {
   Package,
   Plug,
   ScrollText,
+  ShieldAlert,
+  UserCog,
   Users,
   Waypoints,
 } from "lucide-react";
@@ -40,9 +43,12 @@ export type PageHref =
   | "/maliyet"
   | "/limitler"
   | "/paketler"
+  | "/denetim"
   | "/sikayetler"
   | "/istekler"
-  | "/islemler";
+  | "/islemler"
+  | "/yoneticiler"
+  | "/sistem-sagligi";
 
 type Page = { href: PageHref; name: string; icon: LucideIcon };
 
@@ -78,9 +84,12 @@ const GROUPS: { title: string; pages: Page[] }[] = [
   {
     title: "Sistem yönetimi",
     pages: [
+      { href: "/sistem-sagligi", name: "Sistem sağlığı", icon: HeartPulse },
+      { href: "/denetim", name: "İçerik denetimi", icon: ShieldAlert },
       { href: "/sikayetler", name: "Şikâyetler", icon: Flag },
       { href: "/istekler", name: "API istek kayıtları", icon: Activity },
       { href: "/islemler", name: "İşlem geçmişi", icon: History },
+      { href: "/yoneticiler", name: "Yöneticiler", icon: UserCog },
     ],
   },
 ];

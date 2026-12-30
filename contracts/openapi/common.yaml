@@ -73,6 +73,12 @@ components:
         Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse
         422 validation_failed döner.
       schema: { type: string, format: date, examples: ["2026-12-18"] }
+    ActorUserId:
+      name: actor_user_id
+      in: query
+      required: false
+      description: Yalnızca bu yöneticinin yaptığı işlemler döner. Sistemin yaptıkları listede olmaz.
+      schema: { type: string, format: uuid }
 
   schemas:
     PageInfo:
@@ -148,6 +154,10 @@ components:
           examples: [too_long, required, invalid_format]
         detail:
           type: string
+        limit:
+          type: integer
+          minimum: 1
+          description: Aşılan sınır. too_long kodunda gelebilir, o zaman izin verilen en fazla karakterdir.
 
 
     ImageAspect:
@@ -224,7 +234,8 @@ components:
           description: >
             Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin
             kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) ve
-            ücretsiz kullanım için fazla pahalı mesajda (free_message_too_expensive) gelmez.
+            tek başına sınırı aşan mesajda (free_message_too_expensive, answer_over_workspace_share)
+            gelmez.
           schema: { type: integer, minimum: 1 }
       content:
         application/problem+json:

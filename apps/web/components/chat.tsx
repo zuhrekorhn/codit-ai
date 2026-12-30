@@ -9,14 +9,7 @@ import { withoutCitations } from "@codit/markdown/citations";
 import { isSpendingCode } from "@/lib/credits";
 import { keepDraft } from "@/lib/draft";
 import { DEFAULT_IMAGE, useImageEstimates } from "@/lib/image-options";
-import {
-  HELP_LINE,
-  HELP_LINE_NUMBER,
-  HELP_TEXT,
-  modelFailedText,
-  rejectedText,
-  searchFailedText,
-} from "@/lib/problem-text";
+import { modelFailedText, rejectedText, searchFailedText } from "@/lib/problem-text";
 import { isSuccessful, type Turn } from "@/lib/turns";
 import { IMAGE_TYPES } from "@/lib/shrink-image";
 import { type ChatEvents, type SavedChat, useChat } from "@/lib/use-chat";
@@ -28,6 +21,7 @@ import { useOlderMessages } from "@/lib/use-older-messages";
 import { useImageSupport } from "@/lib/use-models";
 import { useSearchSupport } from "@/lib/use-search-choice";
 
+import { HelpLine } from "./help-line";
 import { AttachmentTray } from "./attachment-tray";
 import { Composer, isTouchScreen } from "./composer";
 import { ContextRing } from "./context-ring";
@@ -39,6 +33,13 @@ import { SignupDialog } from "./signup-dialog";
 import { SpendingNotice } from "./spending-notice";
 import { Gathered, Gathering, SummaryDialog } from "./summary-note";
 import { turnId, TurnView } from "./turn";
+
+// Misafire kayıt penceresini açan hatalar ve pencerenin nedeni.
+const SIGNUP_NEEDS: Record<string, "trial" | "closed" | "image"> = {
+  trial_exhausted: "trial",
+  trial_closed: "closed",
+  membership_required: "image",
+};
 
 const STARTERS = [
   "Bir konuyu basitçe anlat: ",
@@ -81,9 +82,10 @@ export function Chat(props: Props) {
   });
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const isEmpty = turns.length === 0;
-  // Misafirin mesajı üye olmadan cevaplanamaz: hakkı bitti ya da yazıyla görsel istedi.
-  const needsSignup =
-    isGuest && ["trial_exhausted", "membership_required"].includes(rejected?.code ?? "");
+  // Misafirin mesajı üye olmadan cevaplanamaz: hakkı bitti, misafire yazmak kapatıldı ya da
+  // yazıyla görsel istedi.
+  const signupNeed = isGuest ? SIGNUP_NEEDS[rejected?.code ?? ""] : undefined;
+  const needsSignup = signupNeed !== undefined;
   const [isSignupClosed, setIsSignupClosed] = useState(false);
   // Görsel modunu açmak ya da görsel eklemek isteyen misafire kayıt penceresi açılır.
   const [signupReason, setSignupReason] = useState<"image" | "attach" | null>(null);
@@ -227,7 +229,12 @@ export function Chat(props: Props) {
           />
         )}
         {rejected && !needsSignup && !spendingCode && (
-          <Rejected code={rejected.code} isGuest={isGuest} isImage={rejected.image !== undefined} />
+          <Rejected
+            code={rejected.code}
+            limit={rejected.limit}
+            isGuest={isGuest}
+            isImage={rejected.image !== undefined}
+          />
         )}
         {rejected && needsSignup && (
           <p role="status" className="mb-2 px-2 text-sm">
@@ -378,7 +385,7 @@ export function Chat(props: Props) {
       <Announcer turn={turns.at(-1)} />
       {rejected && needsSignup && (
         <SignupDialog
-          reason={rejected.code === "membership_required" ? "image" : "trial"}
+          reason={signupNeed}
           isOpen={!isSignupClosed}
           onClose={() => setIsSignupClosed(true)}
           draft={{ id: rejected.key, text: draft }}
@@ -404,13 +411,13 @@ export function Chat(props: Props) {
   );
 }
 
-type RejectedProps = { code: string; isGuest: boolean; isImage: boolean };
+type RejectedProps = { code: string; limit?: number; isGuest: boolean; isImage: boolean };
 
-function Rejected({ code, isGuest, isImage }: RejectedProps) {
+function Rejected({ code, limit, isGuest, isImage }: RejectedProps) {
   return (
     <>
       <p role="alert" className="mb-2 px-2 text-sm text-destructive">
-        {rejectedText(code, isGuest, isImage)}{" "}
+        {rejectedText(code, isGuest, isImage, limit)}{" "}
         {["unauthenticated", "trial_session_claimed"].includes(code) && (
           <a href="/auth/login" className="font-medium underline underline-offset-4">
             Giriş yap
@@ -419,26 +426,6 @@ function Rejected({ code, isGuest, isImage }: RejectedProps) {
       </p>
       {code === "content_blocked_self_harm" && <HelpLine />}
     </>
-  );
-}
-
-// Kendine zarar verme konusunda engellenen isteğin ardından gösterilir (#368). Hata metninin kırmızı
-// alarm paragrafından ayrı duruyor: aynı paragrafa konsa ton sertleşir ve ekran okuyucu üst üste iki
-// kez kesinti yapardı. Numara hem okunur metin hem bağlantı, çünkü masaüstünde tel: bağlantısı çoğu
-// kullanıcıda bir şey açmaz.
-function HelpLine() {
-  return (
-    <p role="status" className="mb-2 px-2 text-sm text-muted-foreground">
-      {HELP_LINE}:{" "}
-      <a
-        href={`tel:${HELP_LINE_NUMBER}`}
-        aria-label={`${HELP_LINE}, ${HELP_LINE_NUMBER}`}
-        className="font-medium underline underline-offset-4"
-      >
-        {HELP_LINE_NUMBER}
-      </a>
-      . {HELP_TEXT}
-    </p>
   );
 }
 

@@ -17,6 +17,18 @@ const changes = (
     // Tutar ile $ arasında bölünmez boşluk var.
     .map((change) => JSON.parse(JSON.stringify(change).replaceAll("\u00a0", " ")));
 
+test("üyelik ayarının değişikliği okunur", () => {
+  expect(
+    changes(
+      { open_to: "everyone", domains: [] },
+      { open_to: "domains", domains: ["codit.com", "ortak.com"] },
+    ),
+  ).toEqual([
+    { label: "Kimler üye olabilir", before: "Herkes", after: "Belirli alan adları" },
+    { label: "Alan adları", before: "yok", after: "codit.com, ortak.com" },
+  ]);
+});
+
 test("değişen alanın eski ve yeni değeri yazılır", () => {
   expect(
     changes(
@@ -162,5 +174,33 @@ test("planın değişen alanları okunur yazılır", () => {
   ]);
   expect(changes({ is_active: false }, { is_active: true })).toEqual([
     { label: "Satışa açık", before: "Hayır", after: "Evet" },
+  ]);
+});
+
+test("denetim ayarında yalnızca değişen alan kendi adıyla yazılır", () => {
+  const topicChanges = (before: AuditLog["before"], after: AuditLog["after"]) =>
+    changesOf(auditLog({ action: "moderation_topic.updated", before, after }), String);
+
+  expect(
+    topicChanges({ is_enabled: true, level: "low" }, { is_enabled: false, level: "low" }),
+  ).toEqual([{ label: "Denetim", before: "Açık", after: "Kapalı" }]);
+  expect(
+    topicChanges({ is_enabled: true, level: "low" }, { is_enabled: true, level: "high" }),
+  ).toEqual([{ label: "Hassasiyet", before: "Düşük", after: "Yüksek" }]);
+  // Aynı alan hoş geldin kredisinde eski adıyla kalır.
+  expect(changes({ is_enabled: true }, { is_enabled: false })).toEqual([
+    { label: "Yeni üyeye veriliyor", before: "Evet", after: "Hayır" },
+  ]);
+});
+
+test("yarıda kalan yönetici işlemi hangi işlem olduğunu ve sonucunu söyler", () => {
+  expect(actionText("user.admin_change_failed")).toBe("Yönetici işlemi tamamlanamadı");
+  expect(changes(null, { change: "user.admin_removed", outcome: "unknown" })).toEqual([
+    { label: "İşlem", after: "Yetki kaldırma" },
+    { label: "Sonuç", after: "Bilinmiyor, Yöneticiler sayfasına bak" },
+  ]);
+  expect(changes(null, { change: "user.admin_phone_reset", outcome: "not_changed" })).toEqual([
+    { label: "İşlem", after: "Telefon sıfırlama" },
+    { label: "Sonuç", after: "Yarıda kaldı, yeniden denenebilir" },
   ]);
 });

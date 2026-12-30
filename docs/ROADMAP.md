@@ -72,22 +72,22 @@ Bir adımın işlerinin tam listesi ve durumu aşağıda, [şu an buradayız](#�
 
 **Hedef: şirket içi kullanıma tam teslim.** Halka açık yayın bundan sonra gelecek. Avukat ve POS cevapları teslimi bekletmiyor, onları bekleyen işleri rafa aldım.
 
-7. adımdayım, sunucudan önceki işlerin ikincisindeyim: içerik denetimi (#368). Teslime kalan işler aşağıdaki "7. adım: sunucudan önce" ve "8. adım: sunucuda" bölümlerinde, yapılış sırasıyla duruyor.
+7. adımdayım, sunucudan önceki işlerin yedincisindeyim: sunucu hazırlığı (#998). Teslime kalan işler aşağıdaki "7. adım: sunucudan önce" ve "8. adım: sunucuda" bölümlerinde, yapılış sırasıyla duruyor.
 
 ### 7. adım: sunucudan önce
 
-Sunucu gelmeden yerelde bitirebileceğim işler. **9 işten 1'i bitti, 1'i sürüyor, 7'si bekliyor.** Yedinci iş bitince sistem teslim edilebilir olacak. Sekizinci ve dokuzuncu işler satışla ilgili, teslimi bekletmiyorlar.
+Sunucu gelmeden yerelde bitirebileceğim işler. **9 işten 5'i bitti, 1'i sürüyor, 3'ü bekliyor.** Yedinci iş bitince sistem teslim edilebilir olacak. Sekizinci ve dokuzuncu işler satışla ilgili, teslimi bekletmiyorlar.
 
 | Sıra | İş | Durum |
 |---|---|---|
 | 1 | #329 E-posta doğrulama ve hoş geldin kredisinin sırası | ✅ Bitti (#991, #992, #993). Gerçek e-posta sağlayıcısı 8. adımda |
-| 2 | #368 İçerik denetimi ve panel ayarları | 🔄 Sürüyor. Ölçümü, planı, soru seti ve panel ayarlarının arka ucu bitti. Denetim çağrısı, site metinleri ve panel ekranı kaldı. İtiraz adresi rafta |
-| 3 | #997 Üyelik ve misafir sınırlarını panelden ayarlamak | ⬜ Bekliyor. #966 da bu işin içinde |
-| 4 | #306 Yöneticiler için iki adımlı giriş | ⬜ Bekliyor |
-| 5 | #305 Yöneticiler sayfası ve #341 Sistem sağlığı sayfası | ⬜ Bekliyor. İkisi de yerelde yazılabiliyor, bu yüzden öne aldım |
-| 6 | #369 Servisler için daha az yetkili ikinci veritabanı kullanıcısı | ⬜ Bekliyor. Issue'nun kasa kısmı 8. adımda |
-| 7 | #998 Sunucu hazırlığı: canlı ayarlar, yedekleme ve devir belgesi | ⬜ Bekliyor. **Bu bitince teslim edilebilir** |
-| 8 | #359 ödeme tabloları, #324 planlar ve #361 ödeme ekranları | ⬜ Bekliyor. Sahte ödeme sayfasıyla deneyeceğim |
+| 2 | #368 İçerik denetimi ve panel ayarları | 🔄 Yazacağım kod bitti. Görsel eşikleri şimdilik ölçülmeden kalıyor. Engel kayıtlarının saklama süresi avukatı bekliyor (#19), itiraz adresi rafta |
+| 3 | #997 Üyelik ve misafir sınırlarını panelden ayarlamak | ✅ Bitti. #966 da bu işin içindeydi |
+| 4 | #306 Yöneticiler için iki adımlı giriş | ✅ Bitti. Yöneticiler ilk girişlerinde telefonlarını tanıtacak |
+| 5 | #305 Yöneticiler sayfası ve #341 Sistem sağlığı sayfası | ✅ Bitti. #1078, #1079 ve #1080 de bu işin içindeydi |
+| 6 | #369 Servisler için daha az yetkili ikinci veritabanı kullanıcısı | ✅ Bitti (#1104, #1105). Issue'nun kasa kısmı 8. adımda |
+| 7 | #998 Sunucu hazırlığı: canlı ayarlar, yedekleme ve devir belgesi | ⬜ Sıradaki iş. **Bu bitince teslim edilebilir** |
+| 8 | #359 ödeme tabloları, #324 planlar ve #361 ödeme ekranları | ⬜ Bekliyor. Sahte ödeme sayfasıyla deneyeceğim. İlk satıştan önce bir üyenin günlük payını %25'e indireceğim (#966) |
 | 9 | #362 plan değişikliği, #364 gelir ekranı ve #365 bildirim e-postaları | ⬜ Bekliyor. #362'nin iade kısmı ile #364'ün mutabakat ve #365'in kampanya kısmı rafta |
 
 ### 8. adım: sunucuda
@@ -112,11 +112,11 @@ Bu işler şirket içi teslimi bekletmiyor. Halka açılmaya karar verilince sı
 
 **Ödeme.** Test POS'u (#360), e-Arşiv faturası (#363), canlı POS (#366), #362'nin iade kısmı, #364'ün günlük mutabakat kısmı ve #365'in kampanya e-postaları.
 
-**İçerik denetimi.** Engellenen isteğin kaydında kişi ve çalışma alanı yok (#368), çünkü konu ile puanı bir kişiye bağlamak özel nitelikli kişisel veri saklamak olurdu. Bu yüzden "şu çalışma alanı sürekli engelleniyor" sorusunu cevaplayamıyoruz ve yanlış engellendiğini söyleyen birinin isteğini sonradan inceleyemiyoruz. Tekrarlayan ihlalin üye engellemeyi (#974) beslemesi gerekirse kaydı olayla `usage` servisine göndermek gerekecek. 28 Aralık'ta böyle bırakmaya karar verdim. Yüklenen görselin eşikleri de ölçülmedi. Cinsellik ve kendine zarar verme konularında metin ölçümünden kopyaladım, çünkü o konular görselde de aynı kategorilere bakıyor. Şiddette kopyalayamadım: sağlayıcı `illicit` kategorilerini yalnızca metne uyguluyor, görselde şiddeti `violence` kategorileri veriyor. Bunu 28 Aralık'ta fark ettim, o güne kadar şiddet konusu görsel kanalında panelde açık görünüyor ama hiçbir görseli engellemiyordu. Eşlemeyi kanal başına ayırdım ve görsel eşiğini temkinli seçtim (0,70), yani masum bir fotoğrafı engellemektense şiddet içeren bir görseli kaçırmayı seçtim. Görseli gerçekten ölçmek ayrı bir iş.
+**İçerik denetimi.** Engellenen isteğin kaydında kişi ve çalışma alanı yok (#368), çünkü konu ile puanı bir kişiye bağlamak özel nitelikli kişisel veri saklamak olurdu. Bu yüzden "şu çalışma alanı sürekli engelleniyor" sorusunu cevaplayamıyoruz ve yanlış engellendiğini söyleyen birinin isteğini sonradan inceleyemiyoruz. Tekrarlayan ihlalin üye engellemeyi (#974) beslemesi gerekirse kaydı olayla `usage` servisine göndermek gerekecek. 28 Aralık'ta böyle bırakmaya karar verdim. Yüklenen görselin eşikleri de ölçülmedi. Cinsellik ve kendine zarar verme konularında metin ölçümünden kopyaladım, çünkü o konular görselde de aynı kategorilere bakıyor. Şiddette kopyalayamadım: sağlayıcı `illicit` kategorilerini yalnızca metne uyguluyor, görselde şiddeti `violence` kategorileri veriyor. Bunu 28 Aralık'ta fark ettim, o güne kadar şiddet konusu görsel kanalında panelde açık görünüyor ama hiçbir görseli engellemiyordu. Eşlemeyi kanal başına ayırdım ve görsel eşiğini temkinli seçtim (0,70), yani masum bir fotoğrafı engellemektense şiddet içeren bir görseli kaçırmayı seçtim. Görseli gerçekten ölçmek ayrı bir iş, 28 Aralık'ta şimdilik ölçmemeye karar verdim.
 
 Yüklenen görselde çocukların istismarına ve nefret söylemine sağlayıcı hiç bakmıyor, o iki konu o kanalda hiçbir zaman denetlenmiyor. Bu geçici bir kesinti değil. Kendi yazacağım bir sınıflandırıcı bu işi çözmez, çünkü bu tarama hash eşlemesiyle yapılıyor. Yola çıkmadan önce ya üçüncü taraf bir tarama bağlayacağım ya da görsel yüklemeyi sınırlayacağım. Buna karar vermeden dışarıdan kullanıcı almayacağım. Reddedilen görseli hiç saklamıyorum, bu kararın gerekçesi de burada: içeriğini bilmediğim, denetime takılmış bir dosyayı bilerek saklamak hem bu riski hem de özel nitelikli veri saklama riskini üstlenmek olurdu. İtiraz kanalı, sözleşmedeki yasak içerik başlığı ve aydınlatma metnindeki denetim aktarımı #367'de duruyor. Engellenen isteklerin panel ekranı olmadan yanlış engellemeyi göremiyorum, şirket içi dönem bunu ölçmek için en iyi fırsat. Eşlemede üç yer geniş duruyor: `violence` içindeki çıplak `illicit` yasa dışı olan her tavsiyeyi, `hate` içindeki çıplak `harassment` sert yazılmış her şikâyet mektubunu, `self_harm` içindeki `self_harm_intent` de niyet cümlelerini kapsıyor.
 
-**Açılış.** Gerçek Turnstile anahtarı ve yeni misafir sınırları (#331), içerik denetimindeki itiraz adresi (#368), e-postayla gelen veri talebi (#990), kullanıcının verisini ekrandan indirmesi (#330), OpenAI sınırını gerçek modelle ölçme (#452, ücretli, onay isteyeceğim), birden çok sunucu (#451) ve canlıya çıkış (#371).
+**Açılış.** Gerçek Turnstile anahtarı ve yeni misafir sınırları (#331), içerik denetimindeki itiraz adresi (#368), denetimin reddettiği görsellere ayrı bir saatlik sınır (#368, bugün sayılmıyorlar ve çok deneyen biri OpenAI sınırını doldurabilir), e-postayla gelen veri talebi (#990), kullanıcının verisini ekrandan indirmesi (#330), OpenAI sınırını gerçek modelle ölçme (#452, ücretli, onay isteyeceğim), birden çok sunucu (#451) ve canlıya çıkış (#371).
 
 ### Adımların işleri
 
@@ -130,7 +130,7 @@ Her adımın işleri GitHub'da ayrı ayrı açık. İşler fazların üst issue'
 | 4. adım — OpenAI ile görsel üretimi | 🔄 7/8 bitti | **#16** ⬜, #351, #352, #353, #354, #355, #356, #357 |
 | 5. adım — Sistem promptları ve web araması | ✅ 3/3 bitti | #344, #345, #346 |
 | 6. adım — Panelin kalanı ve daha akıllı sohbet | 🔄 30/33 bitti | #239, #240, #241, #242, #243, #250, **#334** ⬜, #335, #336, #337, #338, #339, #340, #347, #348, **#349** ⬜, #358, #412, #800, #804, #902, **#903** ⬜, #904, #933, #934, #937, #938, #939, #943, #944, #945, #946, #948 |
-| 7. adım — Paketler, teslim ve yayın | 🔄 22/47 bitti | **#305** ⬜, **#306** ⬜, **#324** ⬜, **#329** ⬜, **#332** ⬜, **#341** ⬜, **#343** ⬜, **#359** ⬜, **#360** ⬜, **#361** ⬜, **#362** ⬜, **#363** ⬜, **#364** ⬜, **#365** ⬜, **#366** ⬜, **#367** ⬜, **#368** ⬜, **#369** ⬜, **#370** ⬜, **#371** ⬜, **#452** ⬜, #953, #954, #955, #958, #959, #960, #963, #964, #965, **#966** ⬜, #969, #972, #974, #975, #978, #979, #980, #981, #986, #988, **#990** ⬜, #991, #992, #993, **#997** ⬜, **#998** ⬜ |
+| 7. adım — Paketler, teslim ve yayın | 🔄 80/100 bitti | #305, #306, **#324** ⬜, **#329** ⬜, **#332** ⬜, #341, **#343** ⬜, **#359** ⬜, **#360** ⬜, **#361** ⬜, **#362** ⬜, **#363** ⬜, **#364** ⬜, **#365** ⬜, **#366** ⬜, **#367** ⬜, **#368** ⬜, **#369** ⬜, **#370** ⬜, **#371** ⬜, **#452** ⬜, #953, #954, #955, #958, #959, #960, #963, #964, #965, #966, #969, #972, #974, #975, #978, #979, #980, #981, #986, #988, **#990** ⬜, #991, #992, #993, #997, **#998** ⬜, #999, #1001, #1002, #1005, #1006, #1007, #1011, #1013, #1015, #1017, #1019, #1020, #1021, #1025, #1026, #1028, #1033, #1034, #1035, #1036, #1037, #1038, #1039, #1040, #1041, #1042, #1043, #1044, #1056, #1059, #1061, #1062, #1063, #1064, #1065, #1071, #1072, #1073, #1074, #1075, #1076, #1077, #1078, #1079, #1080, #1092, #1093, #1094, #1095, #1096, #1100, #1104, #1105 |
 | Sunucu hazır olunca | ⬜ Bekliyor | **#326** ⬜, **#327** ⬜, **#328** ⬜, **#342** ⬜, **#451** ⬜ |
 | Alan adı belli olunca | ⬜ Bekliyor | **#331** ⬜ |
 | Diğer anahtarlar gelince | ⬜ Bekliyor | **#244** ⬜, **#245** ⬜, **#246** ⬜, #754 |
@@ -162,7 +162,7 @@ Yönetim panelde 18 menü istiyor. İçi boş menü açmayacağım, her menü ar
 | Abonelik paketleri | 7. adım | Satış ödemeyle başlayacağı için ondan hemen önce |
 | Maliyet ve gelirler | 6. ve 7. adım | Maliyet 6. adımda, gelir ödemeyle birlikte |
 | Kota ve limitler | 3. adım | Günlük harcama freni ve kullanıcı sınırları |
-| Sistem sağlığı | Sunucu hazır olunca | Servislerin ve kuyrukların durumu |
+| Sistem sağlığı | **Bitti** | Servislerin, worker'ların, altyapının ve kuyrukların anlık durumu. Alarmlar sunucuda gelecek (#342) |
 | API istek kayıtları | 2. adım | Mesaj içeriği görünmez, yalnızca sayılar, süre ve hata |
 | Bildirimler ve alarmlar | Sunucu hazır olunca | Maliyet, hata oranı ve duran servis alarmları |
 | Güvenlik ve yetkiler | 7. adım | Yöneticiler sayfası (#305) |

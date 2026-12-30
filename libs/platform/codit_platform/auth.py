@@ -41,6 +41,8 @@ ALGORITHM = "RS256"
 KEYS_PATH = "/realms/codit/protocol/openid-connect/certs"
 # Sunucuların saatleri arasında hoş görülen fark.
 LEEWAY_SECONDS = 10
+# Paroladan sonra telefon kodunun da girildiğini söyleyen kademe (realm dosyasında acr.loa.map).
+SECOND_FACTOR = "mfa"
 
 
 class _UserClaims(BaseModel):
@@ -54,6 +56,8 @@ class _UserClaims(BaseModel):
     consents: list[str] = []
     # Parolanın en son girildiği an, saniye olarak. Token yenilenince değişmez.
     auth_time: int | None = None
+    # Girişin kademesi. Yalnızca yönetici uçları bakar.
+    acr: str | None = None
 
 
 @dataclass(frozen=True)
@@ -68,6 +72,7 @@ class Identity:
     consents: frozenset[str] = frozenset()
     # Parolasını en son ne zaman girdi? Keycloak bunu yalnızca tarayıcıdan girişte yazar.
     authenticated_at: datetime | None = None
+    roles: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -79,6 +84,8 @@ class User:
     roles: frozenset[str]
     # Verdiği zorunlu onaylar, metnin sürümüyle: terms:v1 (ADR 0013).
     consents: frozenset[str] = frozenset()
+    # Paroladan sonra telefon kodunu da girdi mi?
+    second_factor: bool = False
 
 
 class TokenVerifier:
@@ -170,6 +177,7 @@ async def current_identity(claims: Annotated[_UserClaims, Depends(_user_claims)]
         frozenset(claims.wids),
         frozenset(claims.consents),
         None if signed_in is None else datetime.fromtimestamp(signed_in, UTC),
+        frozenset(claims.roles),
     )
 
 
@@ -178,14 +186,24 @@ async def current_user(claims: Annotated[_UserClaims, Depends(_user_claims)]) ->
     if claims.uid is None or not claims.wids:
         raise _unauthenticated("profile_required")
     return User(
-        claims.uid, frozenset(claims.wids), frozenset(claims.roles), frozenset(claims.consents)
+        claims.uid,
+        frozenset(claims.wids),
+        frozenset(claims.roles),
+        frozenset(claims.consents),
+        claims.acr == SECOND_FACTOR,
     )
 
 
 async def current_admin(user: Annotated[User, Depends(current_user)]) -> User:
-    """/v1/admin/ uçları içindir: admin rolü olmayan kullanıcı 403 alır."""
+    """/v1/admin/ uçları içindir: admin rolü olmayan kullanıcı 403 alır.
+
+    Telefon kodunu girmeden giriş yapmış yönetici 401 alır, panel onu yeniden girişe yollar.
+    """
     if "admin" not in user.roles:
         raise ProblemError(403, "forbidden")
+    if not user.second_factor:
+        logger.info("auth.second_factor_missing")
+        raise _unauthenticated("second_factor_required")
     return user
 
 

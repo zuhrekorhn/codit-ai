@@ -67,7 +67,7 @@ Seçilen günlerde isteklerin ne kadar sürdüğünü, neden hata verdiğini ve 
 - İstek ve hata sayıları Dashboard'un ucundan, süreler ve hata nedenleri `usage`'ın `performance` ucundan, kullanıcılar `workspaces` ucundan gelir. Biri okunamazsa sayfanın kalanı açılır.
 - "Tipik süre" ortancadır. Süre, cevabın tamamının bitmesine kadar geçen süredir. "Yavaş süre" 20 cevaptan 1'inin aştığı süredir ve ölçüm 20'den azsa yazmaz, çünkü o zaman tek bir cevabın süresi olurdu.
 - Üyelerin adını `account` bilir. Hesabını silen üyenin adı orada bir süre daha durur. Panel onu tek satırda göstermez, sayılarını "Silinmiş hesaplar" satırına ekler.
-- Satırları `lib/analytics.ts` hazırlar. Gün, model ve kullanıcı tabloları aynı satırlarla CSV olarak iner (`app/analitik/indir/route.ts`). Dosya Türkçe Excel'e göre yazılır ve formül çalıştıramaz. Veriler tam okunamazsa dosya verilmez, sayfa bunu söyler.
+- Satırları `lib/analytics.ts` hazırlar. Gün, model ve kullanıcı tabloları aynı satırlarla CSV olarak iner (`app/analitik/indir/route.ts`). Dosya Türkçe Excel'e göre yazılır ve formül çalıştıramaz. Veriler tam okunamazsa dosya verilmez, sayfa bunu söyler. Kullanıcı raporunda üyelerin adı olduğu için kimin indirdiği önce işlem geçmişine yazılır (`lib/report-downloads.ts`). Kayıt yazılamazsa o rapor inmez. Başka bir sitedeki bağlantı rapor indiremez.
 
 ## Maliyet
 
@@ -191,6 +191,22 @@ Modellere giden her isteğin zamanı, sahibi, modeli, sonucu, süresi ve tutarı
 - Bir sayfada 50 kayıt var. Eski kayıtlara geçince süzgeçler korunur.
 - Kayıtlar okunamazsa boş liste değil hata görünür.
 
+## İçerik denetimi
+
+Kullanıcının isteği modele gitmeden önce hangi konulara bakıldığı bu sayfada görünür. Yazılan metin ile yüklenen görselin ayarları ayrıdır.
+
+- Her konunun satırında seçili hassasiyet, o kademenin eşiği ve ölçümde kaç örneği yakaladığı yazar. Ölçülmemiş eşikte sayı yerine eşiğin kaynağı durur.
+- Konuyu açmak, kapatmak ve hassasiyetini değiştirmek onay ister. Eşik buradan değişmez, onu ölçüm belirler.
+- Bütün kademelerin eşiği aynıysa hassasiyet seçimi çıkmaz, çünkü seçim hiçbir şeyi değiştirmezdi. Panel bunu eşikleri karşılaştırarak bulur.
+- Çocukların istismarı kapatılamaz. Düğmesi kilitli durur ve nedeni yanında yazar.
+- Denetim servisinin o kanalda bakmadığı konunun düğmesi yoktur, "Bu kanalda kontrol edilemiyor" yazar. Satırı gizleseydim yönetici konunun korunduğunu sanabilirdi.
+
+"Engellenen istekler" sekmesinde denetimin durdurduğu istekler en yenisi üstte durur. Kanala, konuya ve tarihe göre süzülür, süzgeçler adrestedir.
+
+- Satırda puan ile o anki eşik yan yana yazar. Eşiğe çok yakın engeller çoğalıyorsa o konuyu yeniden ölçerim.
+- Kişi ve isteğin içeriği görünmez, çünkü ikisi de saklanmıyor.
+- Boş listede "kayıt yok" yazar. Kapalı konu ve denetim servisinin kesintisi satır bırakmadığı için bu, hiçbir şey olmadığını kanıtlamaz.
+
 ## Şikâyetler
 
 Üyelerin şikâyet ettiği cevaplar bu sayfada görünür. Cevabın ve sohbetin içeriği burada yoktur, `chat` servisi onları panele göndermez.
@@ -206,7 +222,20 @@ Kayıtlar dört serviste durur ve her sekme birini okur. Her satırda işlemin z
 
 Bir sayfada 50 işlem var. Eski işlemlere "Daha eski işlemler" ile geçilir, yeri adresteki `imlec` değeri taşır. Bu değer bozulursa ilk sayfa açılır.
 
-Kişinin adı yerine "Sen" ya da kimliğinin başı yazar. Adlar `account` servisinde duruyor ve onları okuyan bir admin ucu henüz yok. Panelin tanımadığı bir işlem ya da alan gizlenmez, servisteki adıyla görünür.
+İşlemi sen yaptıysan "Sen", başka bir yönetici yaptıysa onun adı yazar. Adı okunamazsa ya da hesabını sildiyse adının yerinde kimliğinin başı yazar. Panelin tanımadığı bir işlem ya da alan gizlenmez, servisteki adıyla görünür. Denetim ayarının kaydında yalnızca değişen alan yazar.
+
+Liste yöneticiye göre süzülebilir. Seçim adresteki `yonetici` değerinde durur ve öbür sekmelerde de geçerlidir. Kutuda şu anki yöneticiler ve o sayfadaki işlemleri yapanlar vardır. Yetkisi kaldırılmış bir yönetici da kaydının göründüğü sayfadan seçilebilir.
+
+## Yöneticiler
+
+Yönetici yetkisi olan kişileri gösterir. Liste her açılışta Keycloak'tan okunur (ADR 0012).
+
+- Telefon sütunu, yöneticinin giriş kodu için telefonunu tanıtıp tanıtmadığını söyler. Tanıtmamış bir yöneticinin hesabında, parolasını bilen ilk kişi kendi telefonunu tanıtabilir.
+- Keycloak'ın kendi ekranından yönetici yapılmış ve siteye hiç girmemiş kişi de listededir. Bizde profili olmadığı için adından bir sayfaya gidilmez.
+- "Yönetici ekle" düğmesi bir üyeyi e-postasıyla yönetici yapar. Rol verilmeden önce kişinin parolası ve telefonu silinir. Kişi yeni parolasını giriş sayfasındaki "Parolanı mı unuttun?" bağlantısıyla koyar.
+- Satırdaki menüden yetki kaldırılır ve telefon sıfırlanır, ikisi de önce onay ister. Menü kendi satırında ve siteye hiç girmemiş kişide çıkmaz. Siteye girmemiş kişinin yetkisi Keycloak'ın ekranından kaldırılır.
+- Cevap gelmezse pencere aynı isteği yeniden göndermeyi önerir. İstek iki kez gitse de sonuç değişmez.
+- Liste okunamazsa sayfa eksik bir liste göstermez, yeniden denemeyi önerir.
 
 ## Siteden farkı
 
@@ -236,8 +265,11 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `app/modeller/[id]/duzenle/page.tsx` | Modelin bilgilerini düzenleme sayfası |
 | `app/modeller/[id]/yeni-fiyat/page.tsx` | Modele yeni fiyat ekleme sayfası |
 | `app/kurallar/page.tsx` | Yönlendirme kuralları sayfası |
+| `app/denetim/page.tsx` | İçerik denetimi sayfası |
+| `app/denetim/engellenenler/page.tsx` | Denetimin engellediği istekler |
 | `app/sikayetler/page.tsx` | Şikâyetler sayfası |
 | `app/islemler/page.tsx` | İşlem geçmişi sayfası |
+| `app/yoneticiler/page.tsx` | Yöneticiler sayfası, listesi `components/admin-list.tsx` içinde |
 | `components/panel.tsx` | Panelin içindeki sayfaların çerçevesi: menü, çıkış, başlık ve sayfanın düğmeleri |
 | `components/range-picker.tsx` | Raporun tarih aralığını seçen satır |
 | `components/spending-summary.tsx` | Dashboard'un sayıları ve harcamanın üç parçası |
@@ -273,6 +305,10 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `components/price-history.tsx` | Modelin bütün fiyatları, planlanan fiyatı silme |
 | `components/rule-card.tsx` | Tek bir kural: modeli, yedeği ve kaydetme |
 | `components/audit-list.tsx` | Yapılan işlemlerin listesi |
+| `components/moderation-blocks.tsx` | Engellenen isteklerin tablosu |
+| `components/moderation-topics.tsx` | Bir kanalın denetim konuları |
+| `components/moderation-controls.tsx` | Konunun aç/kapa düğmesi ve hassasiyet seçimi |
+| `components/switch.tsx` | Aç/kapa düğmesi |
 | `components/report-counts.tsx` | Modellere ve nedenlere göre şikâyet sayıları |
 | `components/report-list.tsx` | Şikâyetlerin listesi |
 | `components/review-report.tsx` | "Bakıldı işaretle" düğmesi |
@@ -300,6 +336,10 @@ Panel siteden ayrı bir uygulama ve kendi adresinde açılır. Gerekçesi ADR 00
 | `lib/rules.ts` | Kuralları servisten okur |
 | `lib/save-rule.ts` | Kuralın modellerini değiştirir |
 | `lib/rule-text.ts` | Kuralların ekrandaki adı ve açıklaması |
+| `lib/moderation-blocks.ts` | Engellenen istekleri servisten okur |
+| `lib/moderation-topics.ts` | Denetim konularını servisten okur |
+| `lib/save-moderation-topic.ts` | Denetim konusunun ayarını değiştirir |
+| `lib/moderation-text.ts` | Kanalların, konuların ve kademelerin ekrandaki adı |
 | `lib/reports.ts` | Şikâyetleri ve sayılarını servisten okur, nedenlerin adlarını tutar |
 | `lib/review-report.ts` | Şikâyeti bakıldı diye işaretler |
 | `lib/audit-logs.ts` | Denetim kaydını servisten sayfa sayfa okur |

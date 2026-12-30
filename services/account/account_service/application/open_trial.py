@@ -9,10 +9,10 @@ from account_service.domain.trial import (
     BotCheckFailedError,
     OpenedTrial,
     TrialClosedError,
-    TrialLimits,
     day_start,
     messages_remaining,
 )
+from account_service.ports.trial_settings import TrialSettingsReader
 from account_service.ports.trials import BotCheck, TrialSessions, TrialTokens, VisitorHasher
 
 
@@ -24,21 +24,20 @@ class OpenTrial:
         hasher: VisitorHasher,
         bot_check: BotCheck,
         *,
-        limits: TrialLimits,
-        is_open: bool,
+        settings: TrialSettingsReader,
         clock: Callable[[], datetime],
     ) -> None:
         self._sessions = sessions
         self._tokens = tokens
         self._hasher = hasher
         self._bot_check = bot_check
-        self._limits = limits
-        self._is_open = is_open
+        self._settings = settings
         self._clock = clock
 
     async def __call__(self, *, answer: str, ip: str, device_id: uuid.UUID) -> OpenedTrial:
         """answer: tarayıcıdaki bot kontrolünün cevabı."""
-        if not self._is_open:
+        settings = await self._settings.read()
+        if not settings.is_open:
             raise TrialClosedError
         if not await self._bot_check.passes(answer):
             raise BotCheckFailedError
@@ -49,4 +48,5 @@ class OpenTrial:
         # Hak bitmiş olsa da oturum açılır. Arayüz buna bakıp kayıt ekranını gösterir.
         usage = await self._sessions.usage(visitor, day_start(now))
         token = self._tokens.issue(session_id, now, expires_at)
-        return OpenedTrial(session_id, token, expires_at, messages_remaining(self._limits, usage))
+        remaining = messages_remaining(settings.limits, usage)
+        return OpenedTrial(session_id, token, expires_at, remaining)

@@ -129,6 +129,8 @@ erDiagram
         bigint total_limit_cost
         bigint free_limit_cost
         bigint free_workspace_limit_cost
+        integer max_open_answers
+        integer workspace_share_percent
         timestamptz updated_at
     }
     tbl_outbox {
@@ -286,9 +288,14 @@ Günün satırı yoksa artırmadan hemen önce `INSERT ... ON CONFLICT DO NOTHIN
 
 ### `tbl_spending_limits` — günlük sınırlar
 
-Tek satırlık ayar tablosu. Başlangıç değerlerini migration yazar: genel 5 dolar, ücretsiz 2 dolar, çalışma alanı başına ücretsiz 0,10 dolar (100 kredi). `0 <= free_workspace_limit_cost <= free_limit_cost <= total_limit_cost` olmalıdır (CHECK). Değişikliğin geçmişi denetim kaydındadır. Sınırı değiştiren istek satırı `FOR UPDATE` ile kilitler, yoksa aynı anda gelen iki değişiklikte kayda yanlış eski değer yazılırdı.
+Tek satırlık ayar tablosu. Başlangıç değerlerini migration yazar: genel 5 dolar, ücretsiz 2 dolar, çalışma alanı başına ücretsiz 0,10 dolar (100 kredi). `0 <= free_workspace_limit_cost <= free_limit_cost <= total_limit_cost` olmalıdır (CHECK). Değişikliğin geçmişi denetim kaydındadır. Sınırı değiştiren istek satırı `FOR UPDATE` ile kilitler, yoksa aynı anda gelen iki değişiklikte kayda yanlış eski değer yazılırdı. İstek, yöneticinin gördüğü `updated_at` değerini de taşır. Sınırlar o arada değiştiyse hiçbir şey yazılmaz ve uç 409 döner (#1079).
 
 Üyenin tek bir ücretsiz cevabının tahmini de `free_workspace_limit_cost`'u aşamaz (karar 2026-12-20). Hoş geldin kredisi 0,50 dolarlık bir tahmini karşılar. Bu tavan olmasaydı dört yeni üyenin birer uzun mesajı 2 dolarlık ücretsiz sınırın hepsini ayırırdı ve herkes beklerdi. Tahmin tavanı aşınca `chat` daha kısa bir cevap ister.
+
+Son iki sütun her çalışma alanına ayrı uygulanır (#1041):
+
+- `max_open_answers`: aynı anda sürebilecek cevap ve görsel sayısı. 3 ile başlar, 1 ile 20 arasındadır. Sayımda güne bakılmaz, çünkü gece yarısından önce başlayan cevap da sürüyor olabilir. Sonucu gelmeden süresi dolan iş sayılmaz.
+- `workspace_share_percent`: alanın genel günlük sınırdan kullanabileceği yüzde. 100 ile başlar, yani sınır kapalıdır. 10 ile 100 arasındadır. İlk satıştan önce 25'e indireceğim (karar 2026-12-29). Yoksa tek bir üye bütün sitenin günlük sınırını bitirebilir.
 
 ### `tbl_credit_rate` — kredi oranı
 

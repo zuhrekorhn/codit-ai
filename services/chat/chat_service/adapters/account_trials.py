@@ -9,6 +9,7 @@ from codit_platform.signing_keys import InvalidTokenError, SigningKeys
 
 from chat_service.domain.owner import Guest
 from chat_service.ports.trial_allowance import (
+    TrialClosedError,
     TrialExhaustedError,
     TrialSessionClaimedError,
     TrialSessionNotFoundError,
@@ -24,6 +25,7 @@ AUDIENCE = "codit-trial"
 LEEWAY_SECONDS = 10
 
 _REFUSALS: dict[str, type[Exception]] = {
+    "trial_closed": TrialClosedError,
     "trial_exhausted": TrialExhaustedError,
     "trial_session_claimed": TrialSessionClaimedError,
     "not_found": TrialSessionNotFoundError,

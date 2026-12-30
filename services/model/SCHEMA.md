@@ -579,15 +579,16 @@ Kurallar:
 
 ### `tbl_moderation_blocks` — engellenen istekler
 
-Denetime takılan her istek buraya bir satır yazar (#368). Satır kimseye bağlanamaz: kişi, çalışma alanı ve mesajın metni yazılmaz.
+Denetime takılan her istek buraya bir satır yazar (#368). Kişi, çalışma alanı ve mesajın metni yazılmaz, satır tek başına kimlik taşımaz. Yönetici bu satırları `GET /v1/admin/moderation-blocks` ucuyla okur.
 
 | Sütun | Tür | Boş olabilir mi | Açıklama |
 | --- | --- | --- | --- |
 | `id` | bigint | hayır | Birincil anahtar. |
 | `channel` | text | hayır | `text` ya da `image_input`. |
 | `topic` | text | hayır | Eşiği aşan konu. |
-| `level` | text | hayır | O anda seçili olan hassasiyet. Eşik sonradan değişirse kaydın hangi ayarla alındığı belli olur. |
+| `level` | text | hayır | O anda seçili olan hassasiyet. |
 | `score` | numeric(4,3) | hayır | Sağlayıcının verdiği puan, üç basamağa yuvarlanmış. |
+| `threshold` | numeric(3,2) | hayır | O anda geçerli olan eşik. Kademenin eşiği migration'la değişebildiği için yalnızca kademeye bakıp eski eşiği bulamazdım. |
 | `provider_version` | text | hayır | Puanı veren denetim modeli. |
 | `blocked_at` | timestamptz | hayır | Engellenme zamanı. |
 

@@ -26,7 +26,9 @@ LIMITS = {"total_limit_cost": 5_000, "free_limit_cost": 2_000, "free_workspace_l
 
 
 async def _set(admin: AsyncClient, **changes: Any) -> Response:
-    return await admin.put(URL, json=LIMITS | changes)
+    """Sınırları okuyup hemen değiştirir."""
+    seen = (await admin.get(URL)).json()["updated_at"]
+    return await admin.put(URL, json=LIMITS | {"updated_at": seen} | changes)
 
 
 async def _logs(admin: AsyncClient) -> list[dict[str, Any]]:
@@ -41,6 +43,7 @@ async def test_bugun_hic_is_yoksa_sayac_sifir_gorunur(admin: AsyncClient) -> Non
 
     today = spending_day(datetime.now(UTC))
     resets_at = datetime.fromisoformat(body.pop("resets_at"))
+    assert datetime.fromisoformat(body.pop("updated_at")) <= datetime.now(UTC)
     assert resets_at > datetime.now(UTC)
     assert resets_at.isoformat().endswith("T00:00:00+03:00")
     assert body == {
@@ -49,6 +52,8 @@ async def test_bugun_hic_is_yoksa_sayac_sifir_gorunur(admin: AsyncClient) -> Non
         "free": {"limit_cost": 2_000, "spent_cost": 0, "reserved_cost": 0},
         "free_guest_spent_cost": 0,
         "free_workspace_limit_cost": 100,
+        "max_open_answers": 20,
+        "workspace_share_percent": 100,
     }
 
 
@@ -106,18 +111,64 @@ async def test_degisiklik_denetim_kaydina_yazilir(admin: AsyncClient) -> None:
     assert logs[0]["after"] == {"total_limit_cost": 9_000}
 
 
-async def test_ayni_anda_iki_degisiklikte_eski_deger_dogru_yazilir(admin: AsyncClient) -> None:
-    await _set(admin)
+async def test_o_arada_degisen_sinirin_ustune_yazilmaz(admin: AsyncClient) -> None:
+    seen = (await _set(admin)).json()["updated_at"]
+    await _set(admin, total_limit_cost=9_000)
 
-    await asyncio.gather(*(_set(admin, total_limit_cost=6_000 + step) for step in range(8)))
+    late = await admin.put(URL, json=LIMITS | {"free_limit_cost": 3_000, "updated_at": seen})
 
-    logs = list(reversed(await _logs(admin)))[1:]
-    assert len(logs) == 8
-    previous = 5_000
-    values = {log["before"]["total_limit_cost"]: log["after"]["total_limit_cost"] for log in logs}
-    for _ in logs:
-        previous = values.pop(previous)
-    assert (await admin.get(URL)).json()["total"]["limit_cost"] == previous
+    assert (late.status_code, late.json()["code"]) == (409, "spending_limits_changed")
+    body = (await admin.get(URL)).json()
+    assert (body["total"]["limit_cost"], body["free"]["limit_cost"]) == (9_000, 2_000)
+    assert len(await _logs(admin)) == 2
+
+
+async def test_cevabi_kaybolan_istek_tekrar_gelince_hata_almaz(admin: AsyncClient) -> None:
+    seen = (await _set(admin)).json()["updated_at"]
+    request = LIMITS | {"total_limit_cost": 9_000, "updated_at": seen}
+
+    first = await admin.put(URL, json=request)
+    second = await admin.put(URL, json=request)
+
+    assert (first.status_code, second.status_code) == (200, 200)
+    assert first.json() == second.json()
+    assert len(await _logs(admin)) == 2
+
+
+async def test_gunun_harcamasi_sinirlari_degismis_saydirmaz(
+    admin: AsyncClient, engine: AsyncEngine
+) -> None:
+    seen = (await _set(admin)).json()["updated_at"]
+    async with engine.begin() as connection:
+        day = spending_day(datetime.now(UTC))
+        await connection.execute(insert(daily_spending).values(day=day, total_spent_cost=50))
+
+    answer = await admin.put(URL, json=LIMITS | {"total_limit_cost": 9_000, "updated_at": seen})
+
+    assert answer.status_code == 200
+
+
+async def test_ayni_anda_gelen_degisikliklerden_yalnizca_biri_gecer(admin: AsyncClient) -> None:
+    seen = (await _set(admin)).json()["updated_at"]
+
+    async def change(step: int) -> Response:
+        limits = {"total_limit_cost": 6_000 + step, "updated_at": seen}
+        return await admin.put(URL, json=LIMITS | limits)
+
+    answers = await asyncio.gather(*(change(step) for step in range(8)))
+
+    assert sorted(answer.status_code for answer in answers) == [200] + [409] * 7
+    last = (await _logs(admin))[0]
+    assert last["before"] == {"total_limit_cost": 5_000}
+    assert (await admin.get(URL)).json()["total"]["limit_cost"] == last["after"]["total_limit_cost"]
+
+
+async def test_gonderilmeyen_alan_siniri_oldugu_gibi_kalir(admin: AsyncClient) -> None:
+    await _set(admin, max_open_answers=2, workspace_share_percent=25)
+
+    body = (await _set(admin, total_limit_cost=6_000)).json()
+
+    assert (body["max_open_answers"], body["workspace_share_percent"]) == (2, 25)
 
 
 @pytest.mark.parametrize(
@@ -128,6 +179,13 @@ async def test_ayni_anda_iki_degisiklikte_eski_deger_dogru_yazilir(admin: AsyncC
         ({"total_limit_cost": -1}, "total_limit_cost"),
         ({"total_limit_cost": 100_000_000_001}, "total_limit_cost"),
         ({"total_limit_cost": "5000"}, "total_limit_cost"),
+        ({"max_open_answers": 0}, "max_open_answers"),
+        ({"max_open_answers": 21}, "max_open_answers"),
+        ({"workspace_share_percent": 9}, "workspace_share_percent"),
+        ({"workspace_share_percent": 101}, "workspace_share_percent"),
+        ({"updated_at": None}, "updated_at"),
+        # Saat dilimi yazmayan zaman hangi an olduğunu söylemez.
+        ({"updated_at": "2026-12-30T10:00:00"}, "updated_at"),
     ],
 )
 async def test_kurala_uymayan_sinir_kaydedilmez(
@@ -144,7 +202,8 @@ async def test_kurala_uymayan_sinir_kaydedilmez(
 
 async def test_yonetici_olmayan_goremez_ve_degistiremez(member: AsyncClient) -> None:
     assert (await member.get(URL)).status_code == 403
-    assert (await _set(member)).status_code == 403
+    change = LIMITS | {"updated_at": datetime.now(UTC).isoformat()}
+    assert (await member.put(URL, json=change)).status_code == 403
 
 
 async def test_islem_gecmisi_konuya_gore_suzulur(admin: AsyncClient) -> None:

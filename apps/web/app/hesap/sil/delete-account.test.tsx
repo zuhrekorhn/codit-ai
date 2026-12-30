@@ -34,6 +34,7 @@ test("parolası doğrulanan kullanıcıya hesabın henüz silinmediği söylenir
 test.each([
   ["login_failed", /Parolan doğrulanamadı/],
   ["delete_failed", /Hesabın silinemedi/],
+  ["last_admin", /tek yöneticisi sensin/],
 ] as const)("%s durumunda hata yazar", (notice, text) => {
   render(<DeleteAccount name="Ayşe" notice={notice} />);
 

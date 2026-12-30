@@ -7,8 +7,8 @@ MAX_PARTS = 20
 MAX_CHARACTERS = 100_000
 # Bir mesaja eklenebilecek görsel (ADR 0021).
 MAX_IMAGES = 5
-# Misafirin parasını biz ödüyoruz, bu yüzden sınırları daha dar (ADR 0014).
-GUEST_MAX_CHARACTERS = 4_000
+# Misafirin parasını biz ödüyoruz, bu yüzden sınırları daha dar (ADR 0014). Mesajının uzunluğu
+# panelden değişir (domain/guest_settings.py).
 GUEST_MAX_OUTPUT_TOKENS = 1_000
 TITLE_CHARACTERS = 50
 IMAGE_TITLE = "Görsel"
@@ -40,12 +40,18 @@ class WebSearch:
 
 
 class InvalidContentError(Exception):
-    """Kullanıcının içeriği sınırlara uymuyor. part, hatalı parçanın sırasıdır (0'dan başlar)."""
+    """Kullanıcının içeriği sınırlara uymuyor. part, hatalı parçanın sırasıdır (0'dan başlar).
 
-    def __init__(self, code: ContentErrorCode, part: int | None = None) -> None:
+    limit yalnızca metin uzunsa doludur, izin verilen en fazla karakterdir.
+    """
+
+    def __init__(
+        self, code: ContentErrorCode, part: int | None = None, *, limit: int | None = None
+    ) -> None:
         super().__init__(code)
         self.code = code
         self.part = part
+        self.limit = limit
 
 
 def is_blank(content: Content) -> bool:
@@ -72,7 +78,7 @@ def check_user_content(
         if not _is_utf8(part.text):
             raise InvalidContentError("invalid", position)
     if sum(len(part.text) for part in content) > max_characters:
-        raise InvalidContentError("too_long")
+        raise InvalidContentError("too_long", limit=max_characters)
 
 
 def _is_utf8(text: str) -> bool:

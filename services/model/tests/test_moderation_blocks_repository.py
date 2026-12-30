@@ -19,6 +19,7 @@ BLOCKED = ModerationDecision(
     topic="hate",
     level="low",
     score=0.4823456,
+    threshold=0.48,
     checked_topics=("hate", "sexual"),
     provider_version="omni-moderation-latest",
 )
@@ -51,6 +52,7 @@ async def test_engellenen_istek_kaydediliyor(engine: AsyncEngine) -> None:
     row = (await _rows(engine))[0]
 
     assert (row.channel, row.topic, row.level) == ("text", "hate", "low")
+    assert float(row.threshold) == 0.48
     assert row.provider_version == "omni-moderation-latest"
     assert row.blocked_at is not None
 
@@ -72,13 +74,14 @@ async def test_kisi_ve_metin_satirda_yok(engine: AsyncEngine) -> None:
         "topic",
         "level",
         "score",
+        "threshold",
         "provider_version",
         "blocked_at",
     }
 
 
 async def test_gecen_istek_kaydedilmiyor(engine: AsyncEngine) -> None:
-    allowed = ModerationDecision(True, None, None, None, ("hate",), "omni-moderation-latest")
+    allowed = ModerationDecision(True, None, None, None, None, ("hate",), "omni-moderation-latest")
 
     await SqlModerationBlocks(engine).write("text", allowed)
 

@@ -20,12 +20,25 @@ export const MODEL_TOPICS = [
   { key: "promptlar", name: "Sistem promptları", value: "prompts" },
   { key: "soru-setleri", name: "Soru setleri", value: "evals" },
   { key: "saglayicilar", name: "Sağlayıcılar", value: "providers" },
+  { key: "denetim", name: "İçerik denetimi", value: "moderation" },
 ] as const;
 
 export const BILLING_TOPICS = [
   { key: "krediler", name: "Krediler", value: "credits" },
   { key: "paketler", name: "Paketler", value: "plans" },
   { key: "sinirlar", name: "Sınırlar", value: "limits" },
+] as const;
+
+export const ACCOUNT_TOPICS = [
+  { key: "uyeler", name: "Üyeler", value: "users" },
+  { key: "yoneticiler", name: "Yöneticiler", value: "admins" },
+  { key: "ayarlar", name: "Ayarlar", value: "settings" },
+  { key: "raporlar", name: "Rapor indirme", value: "reports" },
+] as const;
+
+export const CHAT_TOPICS = [
+  { key: "sikayetler", name: "Şikâyetler", value: "reports" },
+  { key: "ayarlar", name: "Ayarlar", value: "settings" },
 ] as const;
 
 // Tanınmayan değer yok sayılır, liste o süzgeç olmadan açılır.

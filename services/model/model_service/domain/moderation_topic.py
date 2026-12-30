@@ -51,6 +51,7 @@ MEASURED_AT = datetime(2026, 12, 27, 15, 26, 26, tzinfo=UTC)
 # Görsel kanalının eşikleri ölçülmedi. Metin eşiğini kopyalıyorum, ama ölçülmüş gibi
 # görünmesin diye kaynağını satıra yazıyorum ve yakalanan sayılarını sıfır bırakıyorum.
 COPIED_FROM_TEXT = "metin ölçümünden kopyalandı, görsel ölçülmedi"
+CHOSEN_BY_HAND = "elle seçildi, görsel ölçülmedi"
 
 # Görsel kanalında şiddet konusu başka kategorilere bakıyor (adapters/litellm_moderation.py),
 # bu yüzden metin eşiği buraya kopyalanamaz. Metin ölçümünde aynı kategoriler eşiği 0,48'den
@@ -70,6 +71,13 @@ def levels_for(channel: str, topic: str) -> tuple[tuple[str, float, int, int], .
     if topic in IMAGE_LEVELS:
         return IMAGE_LEVELS[topic]
     return tuple((level, threshold, 0, 0) for level, threshold, _, _ in MEASURED_LEVELS[topic])
+
+
+def measured_with(channel: str, topic: str) -> str:
+    """Eşiklerin kaynağı. Panel bunu eşiğin yanında gösterir."""
+    if channel == "text":
+        return MEASURED_WITH
+    return CHOSEN_BY_HAND if topic in IMAGE_LEVELS else COPIED_FROM_TEXT
 
 
 def starting_level(topic: str) -> str:

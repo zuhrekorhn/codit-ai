@@ -8,7 +8,7 @@ import { problem, servers, startFakeServers } from "@/test/fake-servers";
 import { model } from "@/test/models";
 import { modelUsage, usageDay, usageSummary } from "@/test/usage";
 
-import { GET } from "./route";
+import { GET, HEAD } from "./route";
 
 vi.mock("@/lib/admin", () => ({ loadAdmin: vi.fn() }));
 
@@ -21,6 +21,7 @@ beforeEach(() => {
 });
 afterEach(() => void vi.useRealTimers());
 
+const RECORD = "/v1/admin/account/report-downloads";
 const SPEED = { measured_count: 20, p50_ms: 4_700, p95_ms: 20_600 };
 const FEW = { measured_count: 5, p50_ms: 7_500, p95_ms: 8_900 };
 const ANSWERS: Record<string, () => Response> = {
@@ -61,12 +62,22 @@ const ANSWERS: Record<string, () => Response> = {
         { id: "w2", owner: { user_id: "u2", display_name: "Can", is_deleted: true } },
       ],
     }),
+  [RECORD]: () => new Response(null, { status: 204 }),
 };
 
-function download(query: string, changes: Record<string, () => Response> = {}) {
-  servers.service = (request: Request) =>
-    ({ ...ANSWERS, ...changes })[new URL(request.url).pathname]!();
-  return GET(new NextRequest(`http://panel/analitik/indir?${query}`));
+// records: yazılan indirme kayıtlarının gövdeleri.
+function download(
+  query: string,
+  changes: Record<string, () => Response> = {},
+  records: Promise<unknown>[] = [],
+  headers: Record<string, string> = {},
+) {
+  servers.service = (request: Request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === RECORD) records.push(request.clone().json());
+    return { ...ANSWERS, ...changes }[pathname]!();
+  };
+  return GET(new NextRequest(`http://panel/analitik/indir?${query}`, { headers }));
 }
 
 // text() baştaki işareti (BOM) atar.
@@ -103,6 +114,58 @@ test("veri tam okunamazsa dosya inmez, sayfa bunu söyler", async () => {
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/analitik?aralik=7-gun&indirme=olmadi");
   }
+});
+
+test("kullanıcı raporu inmeden önce kimin indirdiği yazılır", async () => {
+  const sent: Promise<unknown>[] = [];
+  const response = await download(
+    "rapor=kullanici&baslangic=2026-12-17&bitis=2026-12-18",
+    {},
+    sent,
+  );
+
+  expect(response.status).toBe(200);
+  expect(await Promise.all(sent)).toEqual([{ from: "2026-12-17", to: "2026-12-18" }]);
+});
+
+test("kayıt yazılamazsa kullanıcı raporu inmez", async () => {
+  const failures = [
+    () => problem(500, "internal_error"),
+    () => problem(403, "forbidden"),
+    () => {
+      throw new Error("bağlantı koptu");
+    },
+  ];
+  for (const failure of failures) {
+    const response = await download("rapor=kullanici&aralik=7-gun", { [RECORD]: failure });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe("/analitik?aralik=7-gun&indirme=olmadi");
+    expect(await response.text()).toBe("");
+  }
+});
+
+test("veri okunamadıysa ve adsız raporlarda kayıt yazılmaz", async () => {
+  const sent: Promise<unknown>[] = [];
+  const broken = () => problem(500, "internal_error");
+  await download("rapor=kullanici", { "/v1/admin/account/workspaces": broken }, sent);
+  await download("rapor=gun", {}, sent);
+  await download("rapor=model", {}, sent);
+
+  expect(sent).toEqual([]);
+});
+
+test("başka siteden gelen bağlantı ve HEAD isteği dosya vermez, kayıt yazmaz", async () => {
+  const sent: Promise<unknown>[] = [];
+  for (const site of ["cross-site", "same-site"]) {
+    const response = await download("rapor=kullanici", {}, sent, { "sec-fetch-site": site });
+    expect(response.headers.get("location")).toBe("/analitik");
+  }
+  expect(HEAD().status).toBe(405);
+  expect(sent).toEqual([]);
+
+  const own = await download("rapor=kullanici", {}, sent, { "sec-fetch-site": "same-origin" });
+  expect(own.status).toBe(200);
+  expect(sent).toHaveLength(1);
 });
 
 test("admin olmayan ve tanınmayan rapor sayfaya döner", async () => {

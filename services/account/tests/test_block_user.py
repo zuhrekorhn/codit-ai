@@ -40,6 +40,8 @@ class Keycloak:
         self.enabled = True
         self.sessions = 2
         self.changes = 0
+        # admin rolü olanlar.
+        self.admins = ["kc-Yönetici"]
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         if request.url.path.endswith("/token"):
@@ -47,6 +49,8 @@ class Keycloak:
         name = "logout" if request.url.path.endswith("/logout") else request.method
         if name in self.fails:
             return httpx2.Response(500)
+        if request.url.path.endswith("/roles/admin/users"):
+            return httpx2.Response(200, json=[{"id": sub, "enabled": True} for sub in self.admins])
         if request.url.path.endswith("/users"):
             # Panelin e-posta araması.
             return httpx2.Response(200, json=[])
@@ -90,7 +94,7 @@ def app(settings: AccountApiSettings, empty_database_url: str, keycloak: Keycloa
         keycloak_transport=httpx2.MockTransport(keycloak),
     )
     app.dependency_overrides[current_user] = lambda: User(
-        ADMIN, frozenset(), frozenset({"user", "admin"})
+        ADMIN, frozenset(), frozenset({"user", "admin"}), second_factor=True
     )
     return app
 
@@ -311,6 +315,42 @@ def test_engelli_yonetici_elindeki_tokenla_islem_yapamaz(
     assert keycloak.enabled is True
     with database.connect() as connection:
         assert connection.scalar(select(func.count()).select_from(audit_logs)) == 0
+
+
+def test_yonetici_yetkisi_kaldirilmadan_engellenemez(
+    client: TestClient, database: Engine, keycloak: Keycloak
+) -> None:
+    keycloak.admins.append("kc-Ayşe")
+
+    response = client.put(_path(), json=ABUSE)
+
+    assert (response.status_code, response.json()["code"]) == (409, "user_is_admin")
+    assert _shown(client)["blocked_at"] is None
+    # Engelliyken yönetici yapılmış birinin engeli kaldırılabilir.
+    with database.begin() as connection:
+        connection.execute(update(users).where(users.c.id == AYSE).values(blocked_at=func.now()))
+    assert client.delete(_path()).json() == {"blocked_at": None, "is_applied": True}
+
+
+def test_yetkisi_kalkmis_kisi_elindeki_tokenla_islem_yapamaz(
+    client: TestClient, keycloak: Keycloak
+) -> None:
+    keycloak.admins = ["kc-baska"]
+
+    for response in (client.put(_path(), json=ABUSE), client.delete(_path())):
+        assert (response.status_code, response.json()["code"]) == (403, "forbidden")
+    assert keycloak.changes == 0
+
+
+def test_hesabini_silen_yonetici_engellenmek_istenirse_silindigi_soylenir(
+    client: TestClient, database: Engine, keycloak: Keycloak
+) -> None:
+    # Keycloak o sırada cevap vermediyse rolü bir süre daha durur.
+    keycloak.admins.append("kc-Ayşe")
+    with database.begin() as connection:
+        connection.execute(update(users).where(users.c.id == AYSE).values(deleted_at=func.now()))
+
+    assert client.put(_path(), json=ABUSE).json()["code"] == "account_deleted"
 
 
 def test_olmayan_uye_ve_bilinmeyen_neden_reddedilir(client: TestClient) -> None:

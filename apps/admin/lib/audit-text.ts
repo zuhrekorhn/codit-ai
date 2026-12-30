@@ -5,11 +5,14 @@ import { BLOCK_REASONS, type BlockReason } from "./block-user";
 import { rateText } from "./credit-rate";
 import { creditText } from "./credit-text";
 import { FIELD_TEXT } from "./field-text";
+import { type Level, LEVEL_TEXT } from "./moderation-text";
 import { CAPABILITIES, isKnownCapability } from "./model-form";
 import { type ImageOption, optionText } from "./image-options";
 import { effortText, KIND_TEXT, NO_EFFORT, PROVIDER_TEXT, STATUS_TEXT } from "./model-text";
 import { priceText, usdText } from "./price-text";
-import { timeText } from "./time-text";
+import { dayText, timeText } from "./time-text";
+
+const TOPIC_UPDATED = "moderation_topic.updated";
 
 const ACTIONS: Record<string, string> = {
   "model.created": "Model eklendi",
@@ -28,12 +31,22 @@ const ACTIONS: Record<string, string> = {
   "model.price_created": "Fiyat eklendi",
   "model.price_deleted": "Planlanan fiyat silindi",
   "model.price_rejected": "Listedeki fiyat reddedildi",
+  [TOPIC_UPDATED]: "Denetim ayarı değişti",
   "routing_rule.created": "Kural eklendi",
   "routing_rule.updated": "Kural değişti",
   "routing_rule.deleted": "Kural silindi",
   "user.blocked": "Üye engellendi",
   "user.unblocked": "Üyenin engeli kaldırıldı",
+  "user.admin_added": "Yönetici eklendi",
+  "user.admin_removed": "Yönetici yetkisi kaldırıldı",
+  "user.admin_phone_reset": "Yöneticinin telefonu sıfırlandı",
+  "user.admin_change_failed": "Yönetici işlemi tamamlanamadı",
+  "trial_settings.updated": "Misafir ayarı değişti",
+  "signup_settings.updated": "Üyelik ayarı değişti",
+  "user_report.downloaded": "Kullanıcı raporu indirildi",
   "report.reviewed": "Şikâyete bakıldı",
+  "guest_settings.updated": "Misafirin mesaj sınırı değişti",
+  "upload_settings.updated": "Saatlik yükleme sınırı değişti",
   "credit.granted": "Kredi verildi",
   "credit.revoked": "Kredi geri alındı",
   "plan.created": "Plan eklendi",
@@ -52,6 +65,17 @@ const ACTIONS: Record<string, string> = {
   "eval_reading.finished": "Cevap okuması bitirildi",
 };
 
+// Yarıda kalan yönetici işleminin kaydındaki değerler.
+const ADMIN_CHANGES: Record<string, string> = {
+  "user.admin_added": "Yönetici ekleme",
+  "user.admin_removed": "Yetki kaldırma",
+  "user.admin_phone_reset": "Telefon sıfırlama",
+};
+const ADMIN_OUTCOMES: Record<string, string> = {
+  not_changed: "Yarıda kaldı, yeniden denenebilir",
+  unknown: "Bilinmiyor, Yöneticiler sayfasına bak",
+};
+
 // Panelin tanımadığı işlem kaybolmaz, servisteki adıyla görünür.
 export const actionText = (action: string) => ACTIONS[action] ?? action;
 
@@ -61,6 +85,7 @@ export type NameOf = (modelId: string) => string;
 
 const NUMBER = new Intl.NumberFormat("tr");
 const asWritten = (value: unknown) => (typeof value === "string" ? value : JSON.stringify(value));
+const countText = (count: number) => NUMBER.format(count);
 const modelName: Format = (id: string, nameOf) => nameOf(id);
 
 // Alanlar ekranda bu sırayla görünür.
@@ -118,6 +143,7 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
     label: "Yeni üyeye veriliyor",
     format: (value: boolean) => (value ? "Evet" : "Hayır"),
   },
+  level: { label: "Hassasiyet", format: (level: Level) => LEVEL_TEXT[level] ?? level },
   amount_millicredits: { label: "Miktar", format: amountText },
   name: { label: "Ad", format: asWritten },
   price_usd_cents: { label: "Fiyat", format: (cents: number) => usdText(cents * 1_000_000) },
@@ -132,6 +158,25 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
   total_limit_cost: { label: "Genel sınır", format: usdText },
   free_limit_cost: { label: "Ücretsiz kullanım sınırı", format: usdText },
   free_workspace_limit_cost: { label: "Üye başına ücretsiz sınır", format: usdText },
+  max_open_answers: { label: "Bir üyenin aynı anda alabileceği cevap", format: countText },
+  workspace_share_percent: {
+    label: "Bir üyenin genel sınırdan günlük payı",
+    format: (percent: number) => `%${percent}`,
+  },
+  open_to: {
+    label: "Kimler üye olabilir",
+    format: (value: string) => (value === "domains" ? "Belirli alan adları" : "Herkes"),
+  },
+  domains: {
+    label: "Alan adları",
+    format: (names: string[]) => names.join(", ") || "yok",
+  },
+  is_open: { label: "Misafir sohbeti", format: (value: boolean) => (value ? "Açık" : "Kapalı") },
+  messages_per_device: { label: "Bir cihazın günlük mesajı", format: countText },
+  messages_per_ip: { label: "Bir IP adresinin günlük mesajı", format: countText },
+  daily_cap: { label: "Bütün misafirlerin günlük mesajı", format: countText },
+  max_characters: { label: "Bir mesajda en fazla karakter", format: countText },
+  images_per_hour: { label: "Bir saatte en fazla görsel", format: countText },
   note: { label: "Not", format: asWritten },
   eval_note: { label: "Soru seti sonucu", format: asWritten },
   version: { label: "Yayındaki sürüm", format: asWritten },
@@ -142,8 +187,18 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
     label: "Neden",
     format: (reason: BlockReason) => BLOCK_REASONS[reason] ?? reason,
   },
+  change: { label: "İşlem", format: (name: string) => ADMIN_CHANGES[name] ?? name },
+  outcome: { label: "Sonuç", format: (name: string) => ADMIN_OUTCOMES[name] ?? name },
+  from: { label: "İlk gün", format: dayText },
+  to: { label: "Son gün", format: dayText },
   max_cost: { label: "Üst sınır", format: usdText },
   decision_count: { label: "Karar sayısı", format: asWritten },
+};
+
+// Bu alanın adı hoş geldin kredisinin kaydında da geçiyor, orada başka bir şey anlatıyor.
+const TOPIC_SWITCH: (typeof FIELDS)[string] = {
+  label: "Denetim",
+  format: (value: boolean) => (value ? "Açık" : "Kapalı"),
 };
 
 // Ekranda işe yaramayan alanlar. Okunan sınavlar okumanın sayfasından açılır.
@@ -152,7 +207,7 @@ const HIDDEN = ["price_id", "grant_id", "baseline_run_id", "challenger_run_id"];
 // before ya da after yoksa alan o tarafta boştur.
 export type Change = { label: string; before?: string; after?: string };
 
-type Values = Pick<AuditLog, "before" | "after">;
+type Values = Pick<AuditLog, "before" | "after"> & { action?: string };
 
 // İki fiyatın farklı olan tutarları. Boş tutarın yerinde "Yok" yazar.
 export function priceDifference(old: PriceAmounts, now: PriceAmounts) {
@@ -167,18 +222,24 @@ export function priceDifference(old: PriceAmounts, now: PriceAmounts) {
 
 // rate: 1 dolar kaç kredi. Okunamadıysa ya da kayıtta kredi yoksa null.
 export function changesOf(
-  { before, after }: Values,
+  { before, after, action }: Values,
   nameOf: NameOf,
   rate: number | null = null,
 ): Change[] {
   // Düzenlemede boş değer de bilgidir: yedek model kaldırılmış olabilir.
   const isUpdate = before !== null && after !== null;
+  const isTopic = action === TOPIC_UPDATED;
   const changed = new Set([...Object.keys(before ?? {}), ...Object.keys(after ?? {})]);
+  // Denetim kaydı değişmeyen alanı da taşıyor. Üstü çizili "Düşük"ün yanında yine "Düşük" yazmasın.
+  if (isTopic) {
+    for (const name of [...changed]) if (before?.[name] === after?.[name]) changed.delete(name);
+  }
   const known = Object.keys(FIELDS).filter((name) => changed.has(name));
   const unknown = [...changed].filter((name) => !(name in FIELDS) && !HIDDEN.includes(name));
   return [...known, ...unknown]
     .map((name) => {
-      const { label, format, empty = "Yok" } = FIELDS[name] ?? { label: name, format: asWritten };
+      const field = isTopic && name === "is_enabled" ? TOPIC_SWITCH : FIELDS[name];
+      const { label, format, empty = "Yok" } = field ?? { label: name, format: asWritten };
       const text = (values: AuditLog["before"]) => {
         const value = values?.[name];
         if (value != null) return format(value as never, nameOf, rate);

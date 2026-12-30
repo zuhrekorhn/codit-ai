@@ -30,6 +30,7 @@ export interface paths {
          * @description Geri dönüşü olmayan işlem olduğu için kullanıcı son 5 dakika içinde parolasını girmiş olmalıdır (token'daki auth_time). Değilse 401 reauth_required döner ve arayüz kullanıcıyı Keycloak'ta yeniden giriş yapmaya yollar.
          *     Tek transaction içinde deleted_at dolar ve user.deleted outbox'a yazılır; her servis kendi verisini kendi kuralına göre siler ya da isimsiz yapar. Ardından Keycloak'ta kullanıcı devre dışı bırakılır (yeni token alamaz) ve bütün oturumları kapatılır. Bu adım başarısız olursa arka planda yeniden denenir. Elde kalan erişim token'ı en fazla token ömrü kadar (öneri 5 dk) geçerli kalır; bilinen sınır, bkz. README.md.
          *     İş arkada sürdüğü için 202 döner. Talep tekrar gelirse yine 202 döner, ikinci olay yayınlanmaz.
+         *     Panelin son yöneticisi hesabını silemez, 409 last_admin alır. Önce başka birini yönetici yapmalıdır. Diğer yöneticiler silebilir, rolleri de alınır. Keycloak cevap vermezse kişinin son yönetici olup olmadığına bakılamaz ve hesap yine silinir.
          */
         delete: operations["deleteMe"];
         options?: never;
@@ -64,6 +65,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/signup-options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Giriş yapmamış ziyaretçiye ne gösterileceği
+         * @description Giriş gerektirmez. Site, ana sayfayı çizmeden önce sorar. Cevap gelmezse misafirin yazması kapalı sayılır ve giriş sayfası gösterilir. Asıl kararı yine createTrialSession ve consume verir.
+         */
+        get: operations["getSignupOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/trial-sessions": {
         parameters: {
             query?: never;
@@ -80,7 +101,7 @@ export interface paths {
          *     Bu ucu tarayıcı değil arayüzün sunucusu çağırır ve token'ı HttpOnly çerezde tutar (ADR 0014).
          *     IP, Traefik'in güvendiği proxy listesine (trustedIPs) göre X-Forwarded-For'dan okunur. İstemcinin kendi yazdığı başlığa güvenilmez. Cihaz kimliği, arayüz sunucusunun verdiği rastgele bir çerezdir. Çerezini silen yeni bir kimlik alır, bu yüzden güvenlik değil kolaylık önlemidir. Asıl korumalar Turnstile, IP başına sınır ve günlük toplam ücretsiz mesaj tavanıdır. IP ve cihaz kimliği yalnızca gizli anahtarla hash'lenmiş olarak saklanır.
          *     Turnstile geçildiyse oturum her zaman açılır. messages_remaining 0 ise (bu cihaz bugünkü hakkını kullanmış, IP sınırı ya da günlük tavan dolmuş) arayüz kayıt ekranını gösterir. Bu uçtaki 429 yalnızca hız sınırıdır (kısa sürede çok fazla istek), deneme hakkıyla ilgili değildir.
-         *     Ücretsiz deneme ayardan kapatılabilir. Kapalıyken bu uç ve consume 503 döner.
+         *     Ücretsiz deneme ayardan kapatılabilir. Kapalıyken bu uç ve consume 403 trial_closed döner. 503 dönmez, çünkü chat onu arıza sayıp yeniden denerdi.
          */
         post: operations["createTrialSession"];
         delete?: never;
@@ -142,13 +163,14 @@ export interface paths {
         get?: never;
         /**
          * Üyeyi engeller (admin)
-         * @description Yalnızca admin. Üyenin girişi kapanır ve açık oturumları sonlanır. Elindeki erişim token'ı en fazla 5 dakika daha geçer. Verileri ve kredisi yerinde kalır. Zaten engelli üyede bir şey değişmez. İşlem denetim kaydına yazılır. Engelli bir yöneticinin token'ı henüz bitmemiş olsa da istek 403 alır.
+         * @description Yalnızca admin. Üyenin girişi kapanır ve açık oturumları sonlanır. Elindeki erişim token'ı en fazla 5 dakika daha geçer. Verileri ve kredisi yerinde kalır. Zaten engelli üyede bir şey değişmez. İşlem denetim kaydına yazılır. İsteği yapan engellenmişse ya da yetkisi kaldırılmışsa token'ı henüz bitmemiş olsa da 403 alır.
+         *     Yönetici engellenemez, önce yetkisi kaldırılır. Keycloak cevap vermezse kimin yönetici olduğuna bakılamaz. Engel yine de kaydedilir, çünkü kötüye kullanımı durdurmak beklemez.
          */
         put: operations["adminBlockUser"];
         post?: never;
         /**
          * Üyenin engelini kaldırır (admin)
-         * @description Yalnızca admin. Üye yeniden giriş yapabilir. Engelli olmayan üyede bir şey değişmez. Engelli bir yöneticinin isteği 403 alır.
+         * @description Yalnızca admin. Üye yeniden giriş yapabilir. Engelli olmayan üyede bir şey değişmez. İsteği yapan engellenmişse ya da yetkisi kaldırılmışsa 403 alır.
          */
         delete: operations["adminUnblockUser"];
         options?: never;
@@ -165,11 +187,80 @@ export interface paths {
         };
         /**
          * Bu servisteki admin işlemlerinin kaydı (admin)
-         * @description En yeni işlem üstte. Üyeleri engelleme ve engeli kaldırma burada görünür (ADR 0008). Bu uç yalnızca okur.
+         * @description En yeni işlem üstte. Üyeleri engelleme, engeli kaldırma, yönetici işlemleri, ayar değişiklikleri ve kullanıcı raporu indirmeleri burada görünür (ADR 0008). Bu uç yalnızca okur.
          */
         get: operations["adminListAccountAuditLogs"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/account/admins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Panelin yöneticilerini listeler (admin)
+         * @description Yalnızca admin. Rol yalnızca Keycloak'ta durur, liste her istekte oradan okunur (ADR 0012). Keycloak'ın kendi ekranından yönetici yapılan kişi de listededir. Hesabını silen kişi giriş yapamaz ve listede yoktur. Ada göre sıralıdır.
+         */
+        get: operations["adminListAdmins"];
+        put?: never;
+        /**
+         * Bir üyeyi e-postasıyla yönetici yapar (admin)
+         * @description Yalnızca admin. Kişi siteye üye olmalı, e-postasını doğrulamış olmalı ve engelli olmamalıdır. Rol verilmeden önce parolası silinir, bütün oturumları kapanır ve tanıttığı telefonlar silinir. Kişi e-postasına gelen bağlantıyla yeni parola koyar, panele ilk girişinde telefonunu tanıtır. Zaten yönetici olan kişide hiçbir şey değişmez.
+         *     İşlem denetim kaydına yazılır. 503 gelirse istek yeniden gönderilebilir.
+         */
+        post: operations["adminAddAdmin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/account/admins/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Bir yöneticinin yetkisini kaldırır (admin)
+         * @description Yalnızca admin. Kişinin rolü alınır ve bütün oturumları kapanır, site üyeliği sürer. Elindeki erişim token'ı diğer yönetici uçlarında en fazla 5 dakika daha geçer. Kimse kendi yetkisini kaldıramaz, böylece en az bir yönetici kalır. Yönetici olmayan üyede rol değişmez. Yetki değişince denetim kaydına yazılır. 503 gelirse istek yeniden gönderilebilir.
+         */
+        delete: operations["adminRemoveAdmin"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/account/admins/{user_id}/phone-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Telefonunu kaybeden yöneticinin telefonunu sıfırlar (admin)
+         * @description Yalnızca admin. Kişinin parolası silinir, bütün oturumları kapanır ve tanıttığı telefonlar silinir. Yönetici kalır. E-postasına gelen bağlantıyla yeni parola koyar, sonra yeni telefonunu tanıtır. İşlem denetim kaydına yazılır. 503 gelirse istek yeniden gönderilebilir.
+         */
+        post: operations["adminResetAdminPhone"];
         delete?: never;
         options?: never;
         head?: never;
@@ -196,6 +287,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/account/report-downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kullanıcı raporunun indirildiğini işlem geçmişine yazar (admin)
+         * @description Yalnızca admin. Raporda üyelerin adı vardır ve dosya panelin dışına çıkar. Panel bu ucu dosyayı vermeden hemen önce çağırır. 204 almazsa dosyayı vermez (ADR 0008). Her çağrı ayrı bir satır yazar, çünkü her indirme ayrı bir dosyadır.
+         */
+        post: operations["adminRecordReportDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/account/trial-settings": {
         parameters: {
             query?: never;
@@ -204,11 +315,36 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Misafirin ücretsiz mesaj sınırları (admin)
-         * @description Yalnızca admin. Değerler servisin ayarından gelir ve panelden değişmez. Gün, Türkiye saatiyle gece yarısı yenilenir.
+         * Misafirin yazma ayarı ve günlük sınırları (admin)
+         * @description Yalnızca admin. Gün, Türkiye saatiyle gece yarısı yenilenir.
          */
         get: operations["adminGetTrialSettings"];
-        put?: never;
+        /**
+         * Misafirin yazmasını açar, kapatır ya da günlük sınırlarını değiştirir (admin)
+         * @description Dört değer birlikte gönderilir ve hemen geçerli olur. Kapatınca başlamış cevap yarıda kesilmez, yeni mesaj trial_closed alır. Misafirken yazıp üye olan kişinin sohbeti yine hesabına geçer. Değişiklik denetim kaydına yazılır.
+         */
+        put: operations["adminSetTrialSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/account/signup-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Üyeliğin kime açık olduğu (admin) */
+        get: operations["adminGetSignupSettings"];
+        /**
+         * Üyeliği herkese ya da belirli e-posta alan adlarına açar (admin)
+         * @description Hemen geçerli olur ve yalnızca bundan sonra üye olacak kişileri etkiler. Alan adları küçük harfe ve ASCII haline çevrilir, tekrarlar atılır. Değişiklik denetim kaydına yazılır.
+         */
+        put: operations["adminSetSignupSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -340,6 +476,22 @@ export interface components {
             /** @description true ise engel ya da kaldırılması Keycloak'a henüz işlenmedi. */
             is_block_pending: boolean;
         };
+        AdminAccount: {
+            /**
+             * Format: uuid
+             * @description Siteye hiç girmemiş kişide null. Böyle biri yalnızca Keycloak'ın kendi ekranından yönetici yapılabilir, yetkisi de oradan kaldırılır.
+             */
+            user_id: string | null;
+            display_name: string;
+            email: string | null;
+            /** @description false ise giriş kodu için telefonunu henüz tanıtmadı. */
+            has_phone: boolean;
+            /** @description true ise giriş yapamaz. */
+            is_blocked: boolean;
+        };
+        AdminAccountList: {
+            items: components["schemas"]["AdminAccount"][];
+        };
         AdminUserBlock: {
             /**
              * Format: date-time
@@ -360,6 +512,33 @@ export interface components {
             emails_available: boolean;
             /** @description E-postası uyan çok kişi var, bir kısmı gelmedi. Arama daraltılmalı. */
             is_partial: boolean;
+        };
+        SignupOptions: {
+            /** @description Üye olmadan yazılabilir mi. */
+            is_guest_chat_open: boolean;
+            signup_open_to: components["schemas"]["SignupOpenTo"];
+            /** @description Üye olabilen alan adları. Üyelik herkese açıksa boştur. */
+            signup_domains: string[];
+        };
+        /**
+         * @description everyone herkes, domains yalnızca listedeki e-posta alan adları.
+         * @enum {string}
+         */
+        SignupOpenTo: "everyone" | "domains";
+        SignupSettings: {
+            open_to: components["schemas"]["SignupOpenTo"];
+            /** @description Tam eşleşir, alt alan adı ayrıca yazılır. open_to domains ise en az bir tane olmalıdır, yoksa 422 döner. open_to everyone iken liste saklanır ama kullanılmaz. */
+            domains: string[];
+        };
+        /** @description Raporun gün aralığı. Günler Türkiye saatine göredir ve ikisi de dahildir. */
+        ReportDownload: {
+            /**
+             * Format: date
+             * @description to gününden sonra olamaz.
+             */
+            from: string;
+            /** Format: date */
+            to: string;
         };
         TrialSettings: {
             /** @description Misafir sohbeti açık mı. */
@@ -416,6 +595,8 @@ export interface components {
              */
             code: string;
             detail?: string;
+            /** @description Aşılan sınır. too_long kodunda gelebilir, o zaman izin verilen en fazla karakterdir. */
+            limit?: number;
         };
         /** @description Hata cevabı (RFC 9457 Problem Details). İçerik türü application/problem+json. */
         Problem: {
@@ -520,7 +701,7 @@ export interface components {
         /** @description Hız sınırı, deneme hakkı ya da günlük harcama sınırı doldu. */
         RateLimited: {
             headers: {
-                /** @description Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) ve ücretsiz kullanım için fazla pahalı mesajda (free_message_too_expensive) gelmez. */
+                /** @description Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) ve tek başına sınırı aşan mesajda (free_message_too_expensive, answer_over_workspace_share) gelmez. */
                 "Retry-After"?: number;
                 [name: string]: unknown;
             };
@@ -558,6 +739,8 @@ export interface components {
         FromDay: string;
         /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
         ToDay: string;
+        /** @description Yalnızca bu yöneticinin yaptığı işlemler döner. Sistemin yaptıkları listede olmaz. */
+        ActorUserId: string;
     };
     requestBodies: never;
     headers: never;
@@ -618,6 +801,15 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthenticated"];
+            /** @description signup_not_allowed: üyelik yalnızca belirli e-posta alan adlarına açık ve kişinin doğrulanmış adresi onlardan birinde değil. Profil açılmaz. Zaten üye olan kişi ve admin rolü taşıyan kişi bu cevabı almaz. Adres okunamazsa 403 değil 503 döner. */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             /** @description Hesap silinmiş (account_deleted). */
             409: {
                 headers: {
@@ -648,6 +840,15 @@ export interface operations {
             };
             /** @description Token geçersiz ya da yeniden giriş gerekiyor (reauth_required). */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Kişi panelin son yöneticisi (last_admin). */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -750,6 +951,28 @@ export interface operations {
             503: components["responses"]["ServiceUnavailable"];
         };
     };
+    getSignupOptions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Geçerli ayar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupOptions"];
+                };
+            };
+            429: components["responses"]["RateLimited"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
     createTrialSession: {
         parameters: {
             query?: never;
@@ -789,7 +1012,7 @@ export interface operations {
                     };
                 };
             };
-            /** @description Turnstile doğrulanamadı (turnstile_failed). */
+            /** @description Turnstile doğrulanamadı (turnstile_failed) ya da misafirin yazması kapalı (trial_closed). */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -896,7 +1119,7 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
-            /** @description Yönetici kendini engelleyemez (cannot_block_self) ya da hesap silinmiş (account_deleted). */
+            /** @description Yönetici kendini engelleyemez (cannot_block_self), engellenecek kişi yönetici (user_is_admin) ya da hesap silinmiş (account_deleted). */
             409: {
                 headers: {
                     [name: string]: unknown;
@@ -953,8 +1176,10 @@ export interface operations {
                 from?: components["parameters"]["FromDay"];
                 /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
                 to?: components["parameters"]["ToDay"];
-                /** @description users üyelerle ilgili işlemlerdir. */
-                topic?: "users";
+                /** @description Yalnızca bu yöneticinin yaptığı işlemler döner. Sistemin yaptıkları listede olmaz. */
+                actor_user_id?: components["parameters"]["ActorUserId"];
+                /** @description users üyelerle, admins yöneticilerle ilgili işlemler, settings ayar değişiklikleri, reports kullanıcı raporu indirmeleridir. */
+                topic?: "users" | "admins" | "settings" | "reports";
             };
             header?: never;
             path?: never;
@@ -976,6 +1201,155 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminListAdmins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bütün yöneticiler. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccountList"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminAddAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description Üyenin e-postası. Büyük küçük harf fark etmez, tamamı eşleşmelidir. */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Kişi zaten yöneticiydi. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccount"];
+                };
+            };
+            /** @description Kişi yönetici oldu. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdminAccount"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            /** @description Bu e-postayla siteye girmiş bir üye yok (not_found). */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Kişi e-postasını doğrulamamış (email_not_verified), engelli (user_blocked), hesabını silmiş (account_deleted) ya da o sırada başka bir yönetici işlemi sürüyor (admin_change_in_progress). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminRemoveAdmin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Kişi artık yönetici değil. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Yönetici kendi yetkisini kaldıramaz (cannot_remove_self) ya da o sırada başka bir yönetici işlemi sürüyor (admin_change_in_progress). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminResetAdminPhone: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Telefon ve parola silindi. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            /** @description Yönetici kendi telefonunu sıfırlayamaz (cannot_reset_self), kişi yönetici değil (not_an_admin) ya da o sırada başka bir yönetici işlemi sürüyor (admin_change_in_progress). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            422: components["responses"]["ValidationFailed"];
+            503: components["responses"]["ServiceUnavailable"];
         };
     };
     adminListWorkspaces: {
@@ -1004,6 +1378,31 @@ export interface operations {
             422: components["responses"]["ValidationFailed"];
         };
     };
+    adminRecordReportDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportDownload"];
+            };
+        };
+        responses: {
+            /** @description Kayıt yazıldı. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     adminGetTrialSettings: {
         parameters: {
             query?: never;
@@ -1013,7 +1412,7 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description Geçerli sınırlar. */
+            /** @description Geçerli ayar. */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -1024,6 +1423,82 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    adminSetTrialSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TrialSettings"];
+            };
+        };
+        responses: {
+            /** @description Ayar değişti. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TrialSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminGetSignupSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Ayar. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminSetSignupSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignupSettings"];
+            };
+        };
+        responses: {
+            /** @description Ayar değişti. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SignupSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
     getTrialSession: {
@@ -1097,7 +1572,15 @@ export interface operations {
                     };
                 };
             };
-            403: components["responses"]["Forbidden"];
+            /** @description Misafirin yazması kapalı (trial_closed) ya da çağıran chat değil (forbidden). */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             404: components["responses"]["NotFound"];
             /** @description Oturum bir hesaba bağlanmış (trial_session_claimed) ya da message_id başka oturuma ait (message_id_conflict). */
             409: {

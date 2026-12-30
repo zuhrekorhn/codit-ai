@@ -115,13 +115,15 @@ export default async function Page({ params, searchParams }: PageProps<"/kullani
                 query={query}
                 today={today}
                 chosen={chosen}
-                choice={{
-                  name: "tur",
-                  label: "Hareket türü",
-                  all: "Bütün hareketler",
-                  value: type?.key,
-                  options: ENTRY_TYPES,
-                }}
+                choices={[
+                  {
+                    name: "tur",
+                    label: "Hareket türü",
+                    all: "Bütün hareketler",
+                    value: type?.key,
+                    options: ENTRY_TYPES,
+                  },
+                ]}
               />
             }
             isFirstPage={!cursor}

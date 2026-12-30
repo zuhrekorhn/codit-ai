@@ -19,10 +19,12 @@ from account_service.adapters.profiles import SqlProfileRepository
 from account_service.adapters.tables import metadata, outbox, users, workspace_members, workspaces
 from account_service.adapters.trial_tokens import SignedTrialTokens
 from account_service.adapters.trials import SqlTrialSessions
+from account_service.application.check_signup import CheckSignup
 from account_service.application.consents import ImportSignupConsents
 from account_service.application.open_profile import OpenProfile
 from account_service.domain.consent import ConsentDocument, ConsentPolicy
 from account_service.domain.profile import TokenClaims, UserRegistered, new_profile
+from account_service.domain.signup import OpenTo, SignupRule
 
 pytestmark = pytest.mark.anyio
 EVENTS = Path(__file__).resolve().parents[3] / "contracts" / "events"
@@ -44,6 +46,16 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
 
 
 class NoIdentities:
+    """Üyelik herkese açık, giriş sistemi hiçbir şey bilmiyor."""
+
+    async def read(self) -> SignupRule:
+        return SignupRule(OpenTo.EVERYONE)
+
+    async def verified_email(self, subject: str) -> str | None:
+        return None
+
+    async def add(self, subject: str) -> None: ...
+
     async def save_claims(self, subject: str, claims: TokenClaims) -> None: ...
 
     async def approved_documents(self, subject: str) -> tuple[ConsentDocument, ...]:
@@ -56,7 +68,10 @@ def _open(engine: AsyncEngine) -> OpenProfile:
     import_consents = ImportSignupConsents(SqlConsentRepository(engine), policy, identities)
     trials = SqlTrialSessions(engine)
     tokens = SignedTrialTokens(SecretStr("tk1=" + "A" * 42 + "E="))
-    return OpenProfile(SqlProfileRepository(engine), identities, import_consents, trials, tokens)
+    check = CheckSignup(identities, identities, identities)
+    return OpenProfile(
+        SqlProfileRepository(engine), identities, import_consents, trials, tokens, check
+    )
 
 
 async def _count(engine: AsyncEngine, table: Table) -> int:

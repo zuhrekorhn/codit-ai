@@ -336,7 +336,6 @@ async def test_ayni_anahtar_baska_istekle_kullanilamaz(client: AsyncClient) -> N
         ([], "content", "empty"),
         ([{"type": "text", "text": "  "}], "content[0].text", "empty"),
         ([{"type": "text", "text": "a"}] * 21, "content", "too_many_parts"),
-        ([{"type": "text", "text": "a" * 100_001}], "content", "too_long"),
         (
             [{"type": "text", "text": "a"}, {"type": "audio", "file_id": "f-1"}],
             "content[1].type",
@@ -358,6 +357,18 @@ async def test_gecersiz_icerik_hangi_alanin_bozuk_oldugunu_soyler(
 
     assert response.status_code == 422
     assert response.json()["errors"] == [{"field": field, "code": code}]
+    assert upstream.paths == []
+
+
+async def test_uzun_icerikte_izin_verilen_karakter_de_yazar(
+    client: AsyncClient, upstream: Upstream
+) -> None:
+    content = [{"type": "text", "text": "a" * 100_001}]
+
+    response = await client.post(CONVERSATIONS, json={"content": content}, headers=_key())
+
+    assert response.status_code == 422
+    assert response.json()["errors"] == [{"field": "content", "code": "too_long", "limit": 100_000}]
     assert upstream.paths == []
 
 

@@ -16,7 +16,7 @@ http:
       entryPoints: [web]
       rule: >-
         Path(`/v1/me`) || PathPrefix(`/v1/me/`) ||
-        Path(`/v1/trial-sessions`) || PathPrefix(`/v1/trial-sessions/`) ||
+        Path(`/v1/signup-options`) || Path(`/v1/trial-sessions`) || PathPrefix(`/v1/trial-sessions/`) ||
         PathPrefix(`/v1/admin/users/`) || PathPrefix(`/v1/admin/account/`)
       service: account
       middlewares: [ip-rate-limit]
@@ -41,6 +41,7 @@ http:
         Path(`/v1/admin/price-changes`) || PathPrefix(`/v1/admin/price-changes/`) ||
         Path(`/v1/admin/routing-rules`) || PathPrefix(`/v1/admin/routing-rules/`) ||
         Path(`/v1/admin/moderation-topics`) || PathPrefix(`/v1/admin/moderation-topics/`) ||
+        Path(`/v1/admin/moderation-blocks`) ||
         Path(`/v1/admin/system-prompts`) || PathPrefix(`/v1/admin/system-prompts/`) ||
         Path(`/v1/admin/eval-sets`) ||
         Path(`/v1/admin/eval-comparisons`) ||
@@ -65,13 +66,14 @@ http:
       service: billing
       middlewares: [ip-rate-limit]
 
-    # Görsel yükleme, görsellerin baytları ve yaklaşık kredi. İç uçlar (/internal/jobs…) dışarı açılmaz.
+    # Görsel yükleme, görsellerin baytları, yaklaşık kredi ve yönetici uçları. İç uçlar (/internal/jobs…) dışarı açılmaz.
     media-jobs:
       entryPoints: [web]
       rule: >-
         PathRegexp(`^/v1/workspaces/[^/]+/files$`) ||
         PathRegexp(`^/v1/workspaces/[^/]+/files/[^/]+/content$`) ||
-        PathRegexp(`^/v1/workspaces/[^/]+/media/estimate$`)
+        PathRegexp(`^/v1/workspaces/[^/]+/media/estimate$`) ||
+        PathPrefix(`/v1/admin/media-jobs/`)
       service: media-jobs
       middlewares: [ip-rate-limit]
 

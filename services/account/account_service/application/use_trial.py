@@ -12,7 +12,6 @@ from account_service.domain.trial import (
     MessageIdConflictError,
     TrialClosedError,
     TrialExhaustedError,
-    TrialLimits,
     TrialMessage,
     TrialSessionClaimedError,
     TrialSessionNotFoundError,
@@ -20,6 +19,7 @@ from account_service.domain.trial import (
     day_start,
     messages_remaining,
 )
+from account_service.ports.trial_settings import TrialSettingsReader
 from account_service.ports.trials import TrialLedger, TrialSessions
 
 
@@ -28,18 +28,17 @@ class UseTrialMessage:
         self,
         sessions: TrialSessions,
         *,
-        limits: TrialLimits,
-        is_open: bool,
+        settings: TrialSettingsReader,
         clock: Callable[[], datetime],
     ) -> None:
         self._sessions = sessions
-        self._limits = limits
-        self._is_open = is_open
+        self._settings = settings
         self._clock = clock
 
     async def __call__(self, message: TrialMessage) -> int:
         """Hakkı kullanır, bugün kaç hak kaldığını döner. Aynı mesaj ikinci kez hak düşürmez."""
-        if not self._is_open:
+        settings = await self._settings.read()
+        if not settings.is_open:
             raise TrialClosedError
         now = self._clock()
         async with self._sessions.ledger() as ledger:
@@ -52,12 +51,12 @@ class UseTrialMessage:
             if known is None and session.user_id is not None:
                 raise TrialSessionClaimedError
             usage = await ledger.usage(session.visitor, day_start(now))
-            left = messages_remaining(self._limits, usage)
+            left = messages_remaining(settings.limits, usage)
             if known is not None:
                 return left
             if message.retry_of is not None:
                 await _check_retry(ledger, message.session_id, message.retry_of)
-                if not can_retry(self._limits, usage):
+                if not can_retry(settings.limits, usage):
                     raise TrialExhaustedError
             elif left == 0:
                 raise TrialExhaustedError

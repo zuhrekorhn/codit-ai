@@ -19,6 +19,9 @@ RefusalCode = Literal[
     "free_workspace_limit_reached",
     "free_message_too_expensive",
     "spending_capacity_busy",
+    "too_many_open_answers",
+    "workspace_share_reached",
+    "answer_over_workspace_share",
 ]
 
 
@@ -58,19 +61,30 @@ class LimitOrderError(Exception):
         self.field = field
 
 
+class LimitsChangedError(Exception):
+    """Yönetici formu doldururken başka biri sınırları değiştirmiş."""
+
+
 @dataclass(frozen=True)
 class SpendingLimits:
-    """Günlük sınırlar: bütün site, ücretsiz kullanım ve bir çalışma alanının ücretsiz kullanımı."""
+    """Günlük sınırlar: bütün site, ücretsiz kullanım ve bir çalışma alanının ücretsiz kullanımı.
+
+    Son ikisi her çalışma alanına ayrı uygulanır: aynı anda süren iş sayısı ve genel sınırdan bir
+    günde kullanabileceği yüzde.
+    """
 
     total: int
     free: int
     free_workspace: int
+    max_open_answers: int
+    workspace_share_percent: int
 
-    def check_order(self) -> None:
-        if self.free > self.total:
-            raise LimitOrderError("free")
-        if self.free_workspace > self.free:
-            raise LimitOrderError("free_workspace")
+    @property
+    def workspace_share(self) -> int | None:
+        """Bir çalışma alanının günlük payı. Pay sınırı kapalıysa ya da site durdurulduysa None."""
+        if self.workspace_share_percent == 100 or self.total == 0:
+            return None
+        return self.total * self.workspace_share_percent // 100
 
 
 @dataclass(frozen=True)
@@ -86,11 +100,72 @@ class Usage:
 
 
 @dataclass(frozen=True)
+class LimitChange:
+    """Yöneticinin yazdığı yeni sınırlar. None olan değer olduğu gibi kalır."""
+
+    total: int
+    free: int
+    free_workspace: int
+    max_open_answers: int | None = None
+    workspace_share_percent: int | None = None
+
+    def check_order(self) -> None:
+        if self.free > self.total:
+            raise LimitOrderError("free")
+        if self.free_workspace > self.free:
+            raise LimitOrderError("free_workspace")
+
+    def applied_to(self, current: SpendingLimits) -> SpendingLimits:
+        return SpendingLimits(
+            self.total,
+            self.free,
+            self.free_workspace,
+            self.max_open_answers or current.max_open_answers,
+            self.workspace_share_percent or current.workspace_share_percent,
+        )
+
+
+def check_open_answers(open_answers: int, limits: SpendingLimits) -> None:
+    if open_answers >= limits.max_open_answers:
+        raise SpendingRefusedError(
+            "too_many_open_answers", retry_after=BUSY_RETRY_SECONDS, available_cost=None
+        )
+
+
+@dataclass(frozen=True)
+class WorkspaceShare:
+    """Çalışma alanının genel sınırdan bugünkü payı. Ücretli ve ücretsiz bütün işler sayılır."""
+
+    usage: Usage
+    limit: int
+
+    @property
+    def room(self) -> int:
+        return max(0, self.limit - self.usage.spent - self.usage.reserved)
+
+    def check(self, needed: int, moment: datetime, *, available_cost: int) -> None:
+        """Paya sığmıyorsa SpendingRefusedError verir."""
+        if needed <= self.room and self.usage.spent < self.limit:
+            return
+        code: RefusalCode
+        wait: int | None
+        if needed > self.limit:
+            # Yarın da geçmez, bu yüzden bekleme süresi yoktur.
+            code, wait = "answer_over_workspace_share", None
+        elif self.usage.is_full(self.limit, needed):
+            code, wait = "workspace_share_reached", seconds_to_next_day(moment)
+        else:
+            code, wait = "spending_capacity_busy", BUSY_RETRY_SECONDS
+        raise SpendingRefusedError(code, retry_after=wait, available_cost=available_cost)
+
+
+@dataclass(frozen=True)
 class DayStatus:
     """Bir günün sınırları ve ne kadarının dolduğu."""
 
     day: date
     limits: SpendingLimits
+    limits_updated_at: datetime
     total: Usage
     free: Usage
     free_guest_spent: int

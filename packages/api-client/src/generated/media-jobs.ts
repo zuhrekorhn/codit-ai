@@ -215,7 +215,7 @@ export interface paths {
          *     Konum, cihaz ve tarih bilgileri (EXIF, XMP) dosyadan silinir, dosya şifreli saklanır. Mesaja eklenmeyen dosya 24 saat sonra silinir (ADR 0021).
          *     Görsel içerik denetiminden geçer (checkModeration, #368). Denetim saatlik sınırdan sonra, şifrelemeden önce yapılır: sınırı aşan biri sınırsız denetim çağrısı yaptıramaz, engellenen görsel de depoya hiç yazılmaz. Denetime temizlenmiş görsel gider, kullanıcının yüklediği ham dosya değil.
          *     Idempotency-Key istenmez. Tekrarlanan istek para harcatmaz, yalnızca ikinci bir dosya bırakır ve o da 24 saat sonra silinir.
-         *     Hatalar: 413 file_too_large, 415 unsupported_file_type, 422 unreadable_image (dosya bozuk), 422 image_too_large (kenarı 4096 pikselden uzun), 422 content_blocked (görsel içerik kuralına takıldı), 429 too_many_uploads (çalışma alanı bir saatte 60 görsel yükledi), 503 moderation_unavailable (denetim cevap vermedi, görsel denetlenemedi). Zorunlu onaylar verilmediyse 403 consent_required döner.
+         *     Hatalar: 413 file_too_large, 415 unsupported_file_type, 422 unreadable_image (dosya bozuk), 422 image_too_large (kenarı 4096 pikselden uzun), 422 content_blocked (görsel içerik kuralına takıldı), 422 content_blocked_self_harm (aynı, kendine zarar verme konusunda; arayüz destek hattının numarasını gösterir), 429 too_many_uploads (çalışma alanı saatlik sınıra ulaştı, sınırı yönetici belirler, başlangıçta 60'tır), 503 moderation_unavailable (denetim cevap vermedi, görsel denetlenemedi). Zorunlu onaylar verilmediyse 403 consent_required döner.
          *     Denetim kesintisinde görsel reddedilir, oysa mesajın metni geçer. Denetimin kendi arızası yüzünden kimsenin sohbetini durdurmak istemiyorum, ama görsel isteği çok daha seyrek ve duran bir yükleme duran bir sohbetten daha az zarar veriyor.
          */
         post: operations["uploadFile"];
@@ -284,10 +284,55 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/media-jobs/upload-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Saatlik yükleme sınırı (admin) */
+        get: operations["adminGetUploadSettings"];
+        /**
+         * Saatlik yükleme sınırını değiştirir (admin)
+         * @description Sonraki yüklemeden itibaren geçerli olur ve denetim kaydına yazılır.
+         */
+        put: operations["adminSetUploadSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/media-jobs/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Bu servisteki admin işlemlerinin kaydı (admin)
+         * @description En yeni işlem üstte. Sınır değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
+         */
+        get: operations["adminListMediaJobsAuditLogs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        UploadSettings: {
+            /** @description Bir çalışma alanının bir saatte yükleyebileceği görsel. */
+            images_per_hour: number;
+        };
         JobRequest: {
             /**
              * Format: uuid
@@ -435,6 +480,8 @@ export interface components {
              */
             code: string;
             detail?: string;
+            /** @description Aşılan sınır. too_long kodunda gelebilir, o zaman izin verilen en fazla karakterdir. */
+            limit?: number;
         };
         /** @description Hata cevabı (RFC 9457 Problem Details). İçerik türü application/problem+json. */
         Problem: {
@@ -477,7 +524,7 @@ export interface components {
         SpendingLimitProblem: components["schemas"]["Problem"] & {
             /**
              * Format: int64
-             * @description Bu tutarı aşmayan bir cevap istenebilir, USD mikro-cent. Yalnızca ücretsiz sayılan üye mesajı ücretsiz ya da alan sınırına takılınca doludur. free_message_too_expensive kodunda alan sınırına kadar çıkabilir, diğerlerinde ücretli kredinin karşıladığı maliyettir. Misafirde ve genel sınırda null.
+             * @description Bu tutarı aşmayan bir cevap istenebilir, USD mikro-cent. Ücretsiz sayılan üye mesajı ücretsiz ya da alan sınırına takılınca doludur. free_message_too_expensive kodunda alan sınırına kadar çıkabilir, diğerlerinde ücretli kredinin karşıladığı maliyettir. Günlük pay kodlarında da doludur ve payda kalan yeri aşmaz. Misafirde, genel sınırda ve too_many_open_answers kodunda null.
              */
             available_cost: number | null;
         };
@@ -485,6 +532,37 @@ export interface components {
         PageInfo: {
             /** @description Sonraki sayfa için imleç. null ise liste bitmiştir. */
             next_cursor: string | null;
+        };
+        /** @description Admin denetim kaydının bir satırı (ADR 0008). Her servis kendi kayıtlarını bu biçimde döner. Satır yazıldıktan sonra değişmez. */
+        AuditLog: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            occurred_at: string;
+            /**
+             * @description system, zamanlanmış bir iştir.
+             * @enum {string}
+             */
+            actor_type: "user" | "system";
+            /**
+             * Format: uuid
+             * @description İşlemi yapan kişi. system işleminde null.
+             */
+            actor_user_id: string | null;
+            /** @description Kişinin işlem anındaki rolleri. */
+            actor_roles: string[];
+            /** @example model.price_created */
+            action: string;
+            /** @example model */
+            target_type: string;
+            /** @description Her zaman UUID değildir. Yönlendirme kuralında görev türünün adıdır. */
+            target_id: string;
+            /** @description Değişen alanların önceki değerleri. Yeni kayıtta null. */
+            before: Record<string, never> | null;
+            /** @description Değişen alanların yeni değerleri. Silmede null. */
+            after: Record<string, never> | null;
+            /** @description İsteğin izleme kimliği. */
+            trace_id: string | null;
         };
     };
     responses: {
@@ -515,10 +593,10 @@ export interface components {
                 "application/problem+json": components["schemas"]["Problem"];
             };
         };
-        /** @description Günlük frende yer yok. Genel sınır doldu (daily_spending_limit_reached), ücretsiz sınır doldu (free_daily_limit_reached), çalışma alanının ücretsiz sınırı doldu (free_workspace_limit_reached), tek cevap ücretsiz kullanım için fazla pahalı (free_message_too_expensive) ya da yer geçici olarak dolu (spending_capacity_busy). */
+        /** @description Günlük frende yer yok. Genel sınır doldu (daily_spending_limit_reached), ücretsiz sınır doldu (free_daily_limit_reached), çalışma alanının ücretsiz sınırı doldu (free_workspace_limit_reached), tek cevap ücretsiz kullanım için fazla pahalı (free_message_too_expensive) ya da yer geçici olarak dolu (spending_capacity_busy). Çalışma alanında aynı anda çok iş sürüyor (too_many_open_answers), alanın günlük payı doldu (workspace_share_reached) ya da tek cevap paydan büyük (answer_over_workspace_share). */
         SpendingLimited: {
             headers: {
-                /** @description Kaç saniye sonra yeniden denenebileceği. Dolan günlük sınırda İstanbul saatiyle gece yarısına kalan süredir. free_message_too_expensive kodunda gelmez, çünkü beklemek bir şey değiştirmez. */
+                /** @description Kaç saniye sonra yeniden denenebileceği. Dolan günlük sınırda İstanbul saatiyle gece yarısına kalan süredir. free_message_too_expensive ve answer_over_workspace_share kodlarında gelmez, çünkü beklemek bir şey değiştirmez. */
                 "Retry-After"?: number;
                 [name: string]: unknown;
             };
@@ -565,7 +643,7 @@ export interface components {
         /** @description Hız sınırı, deneme hakkı ya da günlük harcama sınırı doldu. */
         RateLimited: {
             headers: {
-                /** @description Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) ve ücretsiz kullanım için fazla pahalı mesajda (free_message_too_expensive) gelmez. */
+                /** @description Kaç saniye sonra yeniden denenebileceği. rate_limited ve günlük harcama freninin kodlarıyla (billing.yaml) gelir. Biten deneme hakkında (trial_exhausted) ve tek başına sınırı aşan mesajda (free_message_too_expensive, answer_over_workspace_share) gelmez. */
                 "Retry-After"?: number;
                 [name: string]: unknown;
             };
@@ -581,6 +659,13 @@ export interface components {
         Cursor: string;
         /** @description Çalışma alanı. Token'daki wids listesinde olmalıdır, yoksa 404. */
         WorkspaceId: string;
+        Limit: number;
+        /** @description Listenin ilk günü, İstanbul saatine göre. Gönderilmezse başlangıç sınırı yoktur. */
+        FromDay: string;
+        /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
+        ToDay: string;
+        /** @description Yalnızca bu yöneticinin yaptığı işlemler döner. Sistemin yaptıkları listede olmaz. */
+        ActorUserId: string;
     };
     requestBodies: never;
     headers: never;
@@ -966,6 +1051,92 @@ export interface operations {
             404: components["responses"]["NotFound"];
             422: components["responses"]["ValidationFailed"];
             503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    adminGetUploadSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Geçerli sınır. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    adminSetUploadSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadSettings"];
+            };
+        };
+        responses: {
+            /** @description Sınır değişti. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadSettings"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminListMediaJobsAuditLogs: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Listenin ilk günü, İstanbul saatine göre. Gönderilmezse başlangıç sınırı yoktur. */
+                from?: components["parameters"]["FromDay"];
+                /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
+                to?: components["parameters"]["ToDay"];
+                /** @description Yalnızca bu yöneticinin yaptığı işlemler döner. Sistemin yaptıkları listede olmaz. */
+                actor_user_id?: components["parameters"]["ActorUserId"];
+                /** @description settings saatlik yükleme sınırıdır. Şimdilik başka konu yok. */
+                topic?: "settings";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sayfa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageInfo"] & {
+                        items: components["schemas"]["AuditLog"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
         };
     };
 }

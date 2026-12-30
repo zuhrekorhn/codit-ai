@@ -22,7 +22,13 @@ from jsonschema import Draft202012Validator
 from pydantic import SecretStr
 from sqlalchemy import create_engine, func, insert, select, update
 
-from account_service.adapters.tables import metadata, outbox, trial_sessions, users
+from account_service.adapters.tables import (
+    metadata,
+    outbox,
+    signup_settings,
+    trial_sessions,
+    users,
+)
 from account_service.adapters.trial_tokens import SignedTrialTokens
 from account_service.config import AccountApiSettings
 from account_service.main import create_app
@@ -34,6 +40,8 @@ CONTRACT = Path(__file__).resolve().parents[3] / "contracts" / "openapi" / "acco
 def database_url(empty_database_url: str) -> str:
     engine = create_engine(empty_database_url)
     metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.execute(insert(signup_settings).values(open_to="everyone", domains=[]))
     engine.dispose()
     return empty_database_url
 
@@ -43,6 +51,8 @@ class Keycloak:
 
     def __init__(self) -> None:
         self.status = 204
+        self.read_status = 200
+        self.email = "ayse@codit.test"
         self.attributes: dict[str, list[str]] = {}
         self.updates: list[dict[str, Any]] = []
 
@@ -51,7 +61,12 @@ class Keycloak:
             return httpx2.Response(200, json={"access_token": "t-1", "expires_in": 300})
         if request.method == "GET":
             return httpx2.Response(
-                200, json={"email": "ayse@codit.test", "attributes": self.attributes}
+                self.read_status,
+                json={
+                    "email": self.email,
+                    "emailVerified": True,
+                    "attributes": self.attributes,
+                },
             )
         self.updates.append(json.loads(request.content)["attributes"])
         return httpx2.Response(self.status)
@@ -358,3 +373,39 @@ def test_gecersiz_misafir_tokeni_girisi_engellemez(
         response = client.post("/v1/me", headers={"X-Trial-Token": token})
         assert response.status_code in (200, 201)
         assert response.json()["claimed_trial_session_id"] is None
+
+
+def _restrict(database_url: str) -> None:
+    engine = create_engine(database_url)
+    with engine.begin() as connection:
+        connection.execute(
+            update(signup_settings).values(open_to="domains", domains=["codit.test"])
+        )
+    engine.dispose()
+
+
+def test_uyelik_alan_adina_kapaliysa_403_doner(
+    client: TestClient, database_url: str, keycloak: Keycloak
+) -> None:
+    _restrict(database_url)
+    keycloak.email = "ayse@baska.test"
+
+    response = client.post("/v1/me")
+
+    assert (response.status_code, response.json()["code"]) == (403, "signup_not_allowed")
+    assert keycloak.updates == []
+
+
+def test_alan_adi_uyan_kisi_uye_olur(client: TestClient, database_url: str) -> None:
+    _restrict(database_url)
+
+    assert client.post("/v1/me").status_code == 201
+
+
+def test_adres_okunamazsa_kisi_reddedilmez_503_alir(
+    client: TestClient, database_url: str, keycloak: Keycloak
+) -> None:
+    _restrict(database_url)
+    keycloak.read_status = 500
+
+    assert client.post("/v1/me").status_code == 503

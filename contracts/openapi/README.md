@@ -60,6 +60,7 @@ Doğrulama hatası örneği (422):
 | --- | --- | --- |
 | 400 | İstek okunamıyor (bozuk JSON) | `bad_request` |
 | 401 | Giriş yapılmamış ya da token geçersiz | `unauthenticated` |
+| 401 | Yönetici telefon kodunu girmeden giriş yapmış (2. bölüm) | `second_factor_required` |
 | 402 | Kredi yetmiyor | `insufficient_credit` |
 | 403 | Giriş yapılmış ama yetki yok (ör. başkasının sohbeti, planda olmayan özellik) | `forbidden`, `feature_not_in_plan`, `consent_required` |
 | 404 | Kaynak yok ya da kullanıcı onu görmeye yetkili değil | `not_found` |
@@ -87,6 +88,7 @@ Kullanıcı Keycloak'tan bir erişim token'ı (JWT) alır ve her istekte `Author
 | `wids` | `account` | Kullanıcının üye olduğu çalışma alanlarının listesi. İlk sürümde tek eleman: kişisel alan. |
 | `consents` | `account` | Kullanıcının verdiği zorunlu onaylar, metnin sürümüyle: `["terms:v1", "privacy_notice:v1"]`. Hiç onay vermemişse yoktur. |
 | `roles` | Keycloak | `user`, `admin`, `moderator`. Sitenin token'ında yalnızca `user` yazar, diğerleri yönetim panelinin token'ında bulunur (ADR 0012). Listede Keycloak'ın kendi rolleri de bulunabilir, servisler onları yok sayar. |
+| `acr` | Keycloak | Girişin kademesi. `mfa`, paroladan sonra telefon kodunun da girildiğini söyler. Yalnızca admin uçları bakar. |
 | `exp`, `iss`, `aud` | Keycloak | Son geçerlilik zamanı, yayınlayan, hedef. Hepsi doğrulanır. `aud` değeri `codit-api`'dir. |
 
 `uid`, `wids` ve `consents`, `account`'un Keycloak'ta kullanıcıya yazdığı özelliklerdir; Keycloak bunları token'a ekler (protocol mapper). Böylece servisler her istekte `account`'a sormaz ve `account` geçici olarak çökse bile giriş yapmış kullanıcılar çalışmaya devam eder (karar 2026-12-09).
@@ -122,7 +124,8 @@ Kullanıcıya ait veriler adreste çalışma alanıyla istenir: `/workspaces/{wo
 ### Kurallar
 
 - Kullanıcıya açık uçlarda kullanıcı ve çalışma alanı kimliği istek gövdesinden (body) alınmaz; yalnızca token'dan ve adresten gelir. Gövdedeki `user_id`'ye güvenilmez. (Servisler arası `/internal/` uçlar için bkz. 5. bölüm.)
-- Admin uçları `roles` içinde `admin` arar.
+- Admin uçları `roles` içinde `admin` arar, yoksa `403` döner. Rolü olan kişinin token'ında `acr` alanı `mfa` değilse `401` + `code: second_factor_required` döner. Panel bu durumda yeniden giriş ister. `acr` yazmayan token da reddedilir (ADR 0012).
+- `codit-dev` istemcisinin token'ında kod sorulmadan `acr: mfa` yazar, yerel betikler yönetici uçlarını böyle dener. Bu istemci canlıda kapalıdır.
 - Bilinen sınır: `wids` token yenilenene kadar (en fazla token ömrü kadar) eski kalabilir. Tek kişisel alanla sorun değildir. Kurumsal sürümde üye çıkarma anında etkili olmalıysa bu karar yeniden değerlendirilir.
 - Bilinen sınır: hesap silinince `account` kullanıcıyı Keycloak'ta devre dışı bırakır ve oturumlarını kapatır; yeni token alınamaz. Elde kalan erişim token'ı ise en fazla token ömrü kadar (öneri 5 dakika) diğer servislerde geçerli kalır, çünkü servisler token'ı `account`'a sormadan doğrular. `user.deleted` işleyicisi olayı genellikle birkaç saniyede işler; bu sürede yazılan veri işleyiciden sonra gelirse onu servisin temizlik görevi siler (bkz. [saklama süreleri](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri)).
 - Bilinen sınır: yönetici bir üyeyi engelleyince de aynısı olur. Üye yeni token alamaz, elindeki erişim token'ı en fazla token ömrü kadar daha geçer.
@@ -208,8 +211,13 @@ Bir servis başka bir servisi çağırdığında (ör. `chat` → `billing` reze
 - Her servis `GET /health` ucunu açar. Uç `200` ve `{"status": "ok"}` döner. Docker ve Traefik servisin ayakta olup olmadığını bu uçtan anlar.
 - Her servis `GET /ready` ucunu da açar. Bu uç servisin kendi veritabanına ve kullanıyorsa Redis'e ulaşıp ulaşmadığına bakar. Hepsine ulaşırsa `200` ve `{"status": "ok"}`, birine ulaşamazsa `503` ve `service_unavailable` döner. Hangisine ulaşamadığını cevaba değil log'a yazar.
 - `/ready` başka servislere bakmaz. Baksaydı tek bir servisin kapanması hepsini hazır değil gösterirdi.
+- Her servis `GET /status` ucunu da açar. Panelin Sistem sağlığı sayfası için `usage` onu okur ([ADR 0023](../../docs/adr/0023-sistem-sagligi.md)). Uç token istemez ve servis ayaktaysa hep `200` döner. Cevabında adres, sürüm ve hata metni yoktur. Alanları şunlardır:
+  - `database`: servis kendi veritabanına ulaşabiliyorsa `ok`, ulaşamıyorsa `unreachable`.
+  - `redis`: aynı iki değer. Servis Redis kullanmıyorsa `null`.
+  - `publishes_events`: servisin giden kutusu var mı?
+  - `outbox`: gönderilmeyi bekleyen olay sayısı (`waiting`), servisin bilerek beklettikleri (`held`) ve en eskisinin gecikmesi (`oldest_delay_seconds`). Kutu yoksa ya da okunamadıysa `null`.
 - Bu uçlar işletme içindir, iş API'sinin parçası değildir. Bu yüzden servislerin yaml dosyalarına yazılmaz ve sürüm öneki (`/v1/`) almaz. Traefik onları dışarıya açmaz.
-- Uçların kodu bütün servislerde aynıdır ve `libs/platform` içindedir (`codit_platform.health` ve `codit_platform.ready`).
+- Uçların kodu bütün servislerde aynıdır ve `libs/platform` içindedir (`codit_platform.health`, `codit_platform.ready` ve `codit_platform.status`).
 
 ### Sürümleme
 

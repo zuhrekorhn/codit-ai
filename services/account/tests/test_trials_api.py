@@ -15,9 +15,15 @@ from codit_platform.auth import add_auth
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import SecretStr
-from sqlalchemy import Engine, create_engine, insert, select, update
+from sqlalchemy import Engine, create_engine, delete, insert, select, update
 
-from account_service.adapters.tables import metadata, trial_messages, trial_sessions, users
+from account_service.adapters.tables import (
+    metadata,
+    trial_messages,
+    trial_sessions,
+    trial_settings,
+    users,
+)
 from account_service.config import AccountApiSettings
 from account_service.main import create_app
 
@@ -65,14 +71,18 @@ Build = Callable[..., FastAPI]
 def build(
     settings: AccountApiSettings, database: Engine, cloudflare: Cloudflare, empty_database_url: str
 ) -> Build:
-    def build(**changes: object) -> FastAPI:
-        values = {
-            "database_url": SecretStr(empty_database_url),
-            "guest_chat_enabled": True,
-            **changes,
-        }
+    def build(*, signing_keys: SecretStr | None = None, **changes: object) -> FastAPI:
+        """changes: misafir ayarının varsayılandan farklı değerleri."""
+        values = {"is_open": True, "messages_per_device": 1, "messages_per_ip": 10}
+        with database.begin() as connection:
+            connection.execute(delete(trial_settings))
+            connection.execute(insert(trial_settings).values(values | {"daily_cap": 200} | changes))
+        update = {"database_url": SecretStr(empty_database_url)}
+        if signing_keys is not None:
+            update["trial_signing_keys"] = signing_keys
         app = create_app(
-            settings.model_copy(update=values), turnstile_transport=httpx2.MockTransport(cloudflare)
+            settings.model_copy(update=update),
+            turnstile_transport=httpx2.MockTransport(cloudflare),
         )
         add_auth(app, ServiceTokens())  # type: ignore[arg-type]
         return app
@@ -146,8 +156,8 @@ def test_anahtarimiz_yanlissa_ziyaretci_bot_sayilmaz(
 
 
 def test_deneme_kapaliyken_oturum_acilmaz(build: Build) -> None:
-    with _client(build(guest_chat_enabled=False)) as client:
-        assert _open(client).status_code == 503
+    with _client(build(is_open=False)) as client:
+        assert _code(_open(client)) == (403, "trial_closed")
 
 
 def _use(database: Engine, session_id: str) -> None:
@@ -165,7 +175,7 @@ def test_ayni_tarayici_yeni_oturumla_yeni_hak_alamaz(client: TestClient, databas
     assert _open(client, device=LAPTOP).json()["messages_remaining"] == 1
 
 
-@pytest.mark.parametrize("limit", ["trial_messages_per_ip", "trial_daily_cap"])
+@pytest.mark.parametrize("limit", ["messages_per_ip", "daily_cap"])
 def test_ip_siniri_ve_gunluk_tavan_baska_tarayiciyi_da_durdurur(
     build: Build, database: Engine, limit: str
 ) -> None:
@@ -205,7 +215,7 @@ def test_bir_ipv6_abonesinin_adresleri_tek_sayilir(client: TestClient, database:
 @pytest.mark.parametrize("value", ["", "tk1", "tk1=kisa", "TK=" + "A" * 43 + "="])
 def test_imza_anahtari_bozuksa_servis_acilmaz(build: Build, value: str) -> None:
     with pytest.raises(Exception, match="TRIAL_SIGNING_KEYS"):
-        build(trial_signing_keys=SecretStr(value))
+        build(signing_keys=SecretStr(value))
 
 
 def _consume(
@@ -242,7 +252,7 @@ def test_gunluk_hak_kullanilir_ve_biter(client: TestClient, session_id: str) -> 
 
 
 def test_tekrarlanan_istek_ikinci_hak_dusurmez(build: Build) -> None:
-    with _client(build(trial_messages_per_device=2)) as client:
+    with _client(build(messages_per_device=2)) as client:
         session_id, message_id = _open(client).json()["trial_session_id"], uuid.uuid4()
 
         answers = [_consume(client, session_id, message_id).json() for _ in range(3)]
@@ -278,7 +288,7 @@ def test_hata_veren_cevap_iki_kez_hak_dusmeden_yeniden_denenir(
 
 
 def test_yeniden_deneme_cihazin_kalan_hakkini_dusurmez(build: Build) -> None:
-    with _client(build(trial_messages_per_device=2)) as client:
+    with _client(build(messages_per_device=2)) as client:
         session_id, question = _open(client).json()["trial_session_id"], uuid.uuid4()
         _consume(client, session_id, question)
 
@@ -288,9 +298,9 @@ def test_yeniden_deneme_cihazin_kalan_hakkini_dusurmez(build: Build) -> None:
         assert _consume(client, session_id).json() == {"messages_remaining": 0}
 
 
-@pytest.mark.parametrize("limit", ["trial_messages_per_ip", "trial_daily_cap"])
+@pytest.mark.parametrize("limit", ["messages_per_ip", "daily_cap"])
 def test_yeniden_deneme_ip_ve_toplam_sinirina_sayilir(build: Build, limit: str) -> None:
-    limits = {"trial_messages_per_ip": 100, "trial_daily_cap": 100} | {limit: 2}
+    limits = {"messages_per_ip": 100, "daily_cap": 100} | {limit: 2}
     with _client(build(**limits)) as client:
         session_id, question = _open(client).json()["trial_session_id"], uuid.uuid4()
         other = _open(client, device=LAPTOP).json()["trial_session_id"]
@@ -303,7 +313,7 @@ def test_yeniden_deneme_ip_ve_toplam_sinirina_sayilir(build: Build, limit: str) 
 
 
 def test_ertesi_gunku_deneme_o_gune_sayilir(build: Build, database: Engine) -> None:
-    with _client(build(trial_messages_per_ip=1)) as client:
+    with _client(build(messages_per_ip=1)) as client:
         session_id, question = _open(client).json()["trial_session_id"], uuid.uuid4()
         _consume(client, session_id, question)
         with database.begin() as connection:
@@ -375,5 +385,17 @@ def test_taninmayan_oturum_404_alir(client: TestClient) -> None:
 def test_deneme_kapatilinca_hak_kullanilamaz(
     build: Build, client: TestClient, session_id: str
 ) -> None:
-    with _client(build(guest_chat_enabled=False)) as closed:
-        assert _consume(closed, session_id).status_code == 503
+    with _client(build(is_open=False)) as closed:
+        assert _code(_consume(closed, session_id)) == (403, "trial_closed")
+
+
+def test_ayar_degisince_servis_yeniden_baslamadan_gecerli_olur(
+    client: TestClient, database: Engine, session_id: str
+) -> None:
+    with database.begin() as connection:
+        connection.execute(update(trial_settings).values(is_open=False))
+    assert _code(_consume(client, session_id)) == (403, "trial_closed")
+
+    with database.begin() as connection:
+        connection.execute(update(trial_settings).values(is_open=True, messages_per_device=5))
+    assert _consume(client, session_id).json() == {"messages_remaining": 4}

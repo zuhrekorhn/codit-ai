@@ -33,12 +33,11 @@ from model_service.config import ModelSettings
 from model_service.domain.managed_model import SYSTEM_USER_ID as SYSTEM_USER_ID
 from model_service.domain.moderation_topic import (
     CHANNELS,
-    COPIED_FROM_TEXT,
     MEASURED_AT,
     MEASURED_LEVELS,
-    MEASURED_WITH,
     is_supported,
     levels_for,
+    measured_with,
     starting_level,
 )
 from model_service.domain.system_prompt import SYSTEM_PROMPT
@@ -268,7 +267,7 @@ def _seed_moderation_topics(connection: Connection) -> None:
                     level=starting_level(topic),
                     is_supported=is_supported(channel, topic),
                     measured_at=MEASURED_AT if measured else None,
-                    measured_with=MEASURED_WITH if measured else COPIED_FROM_TEXT,
+                    measured_with=measured_with(channel, topic),
                     updated_by=SYSTEM_USER_ID,
                 )
                 .on_conflict_do_nothing(

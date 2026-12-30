@@ -668,6 +668,28 @@ export interface paths {
         patch: operations["adminUpdateModerationTopic"];
         trace?: never;
     };
+    "/v1/admin/moderation-blocks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Denetimin engellediği istekler (admin)
+         * @description En yeni engel üstte. Satırda kişi, çalışma alanı ve isteğin metni yoktur, çünkü bunlar hiç saklanmıyor.
+         *     Puan ile o anki eşik yan yana gelir. Eşiğe çok yakın engeller çoğalıyorsa o konunun eşiği yeniden ölçülmelidir.
+         *     Boş liste hiçbir isteğin denetime takılmadığını kanıtlamaz. Konu kapalıyken, denetim servisi cevap vermediğinde ya da kayıt yazılamadığında da satır oluşmaz. Bir istek birden çok konunun eşiğini aşarsa yalnızca en yüksek puanlısı yazılır.
+         */
+        get: operations["adminListModerationBlocks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/routing-rules": {
         parameters: {
             query?: never;
@@ -1526,10 +1548,33 @@ export interface components {
              * @description Eşiklerin ölçüldüğü an. Ölçülmemişse null.
              */
             measured_at: string | null;
-            /** @description Eşiklerin hangi soru setiyle ve hangi denetim modeliyle ölçüldüğü. Görsel kanalının eşikleri henüz ölçülmedi, metin ölçümünden kopyalandı. */
+            /** @description Eşiklerin hangi soru setiyle ve hangi denetim modeliyle ölçüldüğü. Görsel kanalının eşikleri henüz ölçülmedi. Şiddet konusunda elle seçildi, diğerlerinde metin ölçümünden kopyalandı. */
             measured_with: string;
             /** Format: date-time */
             updated_at: string;
+        };
+        ModerationBlock: {
+            id: number;
+            /** @enum {string} */
+            channel: "text" | "image_input";
+            /**
+             * @description Eşiği aşan konu. Birden çok konu aştıysa en yüksek puanlısı.
+             * @enum {string}
+             */
+            topic: "sexual" | "child_sexual" | "violence" | "self_harm" | "hate";
+            /**
+             * @description Engellendiği andaki hassasiyet kademesi.
+             * @enum {string}
+             */
+            level: "low" | "medium" | "high" | "fixed";
+            /** @description Denetim servisinin verdiği puan, 0 ile 1 arasında. */
+            score: number;
+            /** @description Engellendiği andaki eşik. Bugünkü eşik başka olabilir. */
+            threshold: number;
+            /** @description Puanı veren denetim modeli. */
+            provider_version: string;
+            /** Format: date-time */
+            blocked_at: string;
         };
         RoutingRule: {
             task_type: string;
@@ -2403,6 +2448,8 @@ export interface components {
              */
             code: string;
             detail?: string;
+            /** @description Aşılan sınır. too_long kodunda gelebilir, o zaman izin verilen en fazla karakterdir. */
+            limit?: number;
         };
         /** @description Hata cevabı (RFC 9457 Problem Details). İçerik türü application/problem+json. */
         Problem: {
@@ -2544,6 +2591,8 @@ export interface components {
         FromDay: string;
         /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
         ToDay: string;
+        /** @description Yalnızca bu yöneticinin yaptığı işlemler döner. Sistemin yaptıkları listede olmaz. */
+        ActorUserId: string;
         /** @description Her yeni işlem için istemcinin ürettiği UUID. Tekrar denemelerde aynı değer gönderilir. */
         IdempotencyKey: string;
     };
@@ -3682,6 +3731,43 @@ export interface operations {
             };
         };
     };
+    adminListModerationBlocks: {
+        parameters: {
+            query?: {
+                limit?: components["parameters"]["Limit"];
+                /** @description Önceki cevabın next_cursor değeri. İlk sayfada gönderilmez. */
+                cursor?: components["parameters"]["Cursor"];
+                /** @description Listenin ilk günü, İstanbul saatine göre. Gönderilmezse başlangıç sınırı yoktur. */
+                from?: components["parameters"]["FromDay"];
+                /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
+                to?: components["parameters"]["ToDay"];
+                /** @description Yalnızca bu kanaldaki engeller. */
+                channel?: "text" | "image_input";
+                /** @description Yalnızca bu konudaki engeller. */
+                topic?: "sexual" | "child_sexual" | "violence" | "self_harm" | "hate";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Sayfa. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageInfo"] & {
+                        items: components["schemas"]["ModerationBlock"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
     adminListRoutingRules: {
         parameters: {
             query?: never;
@@ -4051,6 +4137,8 @@ export interface operations {
                 from?: components["parameters"]["FromDay"];
                 /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
                 to?: components["parameters"]["ToDay"];
+                /** @description Yalnızca bu yöneticinin yaptığı işlemler döner. Sistemin yaptıkları listede olmaz. */
+                actor_user_id?: components["parameters"]["ActorUserId"];
                 /** @description models modelin kendisi, providers sağlayıcıların API anahtarları, prices fiyatları, rules yönlendirme kuralları, prompts sistem promptları, evals soru setleri, moderation ise içerik denetiminin konularıdır. */
                 topic?: "models" | "providers" | "prices" | "rules" | "prompts" | "evals" | "moderation";
             };

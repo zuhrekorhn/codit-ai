@@ -16,6 +16,7 @@ from codit_platform.db import create_engine
 from codit_platform.outbox_gauges import run_outbox_gauges
 from codit_platform.outbox_relay import EXCHANGE, run_relay
 from codit_platform.worker import run_worker
+from codit_platform.worker_alive import run_alive
 
 from model_service.adapters.eval_queue import SqlEvalQueue
 from model_service.adapters.eval_sets import FileEvalSets
@@ -32,12 +33,16 @@ from model_service.application.run_evals import EvalTimes, RunEvals
 from model_service.application.update_prices import UpdatePrices
 from model_service.config import ModelWorkerSettings
 
+# Worker'ın açık olduğunu gösteren kuyruk (ADR 0023).
+ALIVE_QUEUE = "model-worker.alive"
+
 
 async def run(
     settings: ModelWorkerSettings,
     stop: asyncio.Event,
     *,
     exchange: str = EXCHANGE,
+    alive_queue: str = ALIVE_QUEUE,
     litellm_transport: httpx2.AsyncBaseTransport | None = None,
     eval_times: EvalTimes | None = None,
 ) -> None:
@@ -82,6 +87,11 @@ async def run(
                 )
             )
             tasks.create_task(run_outbox_gauges(engine, outbox, stop))
+            tasks.create_task(
+                run_alive(
+                    queue=alive_queue, url=settings.rabbitmq_url.get_secret_value(), stop=stop
+                )
+            )
             tasks.create_task(evals.serve(stop))
             tasks.create_task(prices.serve(stop))
             # Gönderilmiş olaylar 7 gün sonra silinir (docs/DATA_RETENTION.md).

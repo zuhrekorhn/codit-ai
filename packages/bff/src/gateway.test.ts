@@ -44,6 +44,15 @@ test("ziyaretçinin IP'si servise giden isteğe yazılır", async () => {
   expect(send.mock.calls.at(-1)![0].headers.get("x-forwarded-for")).toBe("203.0.113.7");
 });
 
+test("kısa istek tekrarlanmaz, sayfa servisi beklemez", async () => {
+  const names = { appUrl: "APP_URL", sessionSecret: "SECRET", clientSecret: "CLIENT_SECRET" };
+  const before = send.mock.calls.length;
+
+  await createGateway(createConfig(names)).quickClient().GET("/v1/signup-options");
+
+  expect(send).toHaveBeenCalledTimes(before + 1);
+});
+
 function relay(path: string, init?: RequestInit) {
   const names = { appUrl: "APP_URL", sessionSecret: "SECRET", clientSecret: "CLIENT_SECRET" };
   const request = new Request(`http://localhost:3000/api${path}`, init);

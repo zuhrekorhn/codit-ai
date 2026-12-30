@@ -1,16 +1,17 @@
 // Raporların tablosu: ilk sütun sola, sayılar sağa yaslanır. Dar ekranda yana kayar.
 import type { ReactNode } from "react";
 
-type Props = { label: string; heads: string[]; children: ReactNode };
+// isWhole: satır sayısı belli olan tablo kendi içinde aşağı kaymaz, hepsi görünür.
+type Props = { label: string; heads: string[]; isWhole?: boolean; children: ReactNode };
 
-export function SimpleTable({ label, heads, children }: Props) {
+export function SimpleTable({ label, heads, isWhole = false, children }: Props) {
   return (
     // tabIndex: uzun tablo klavyeyle de kaydırılabilir.
     <div
       role="region"
       aria-label={label}
       tabIndex={0}
-      className="max-h-96 overflow-auto rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      className={`overflow-auto rounded-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 ${isWhole ? "" : "max-h-96"}`}
     >
       <table className="w-full text-right tabular-nums">
         <thead className="sticky top-0 bg-card text-muted-foreground">

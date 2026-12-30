@@ -35,7 +35,69 @@
     "from": "${KEYCLOAK_SMTP_FROM}",
     "fromDisplayName": "Codit AI"
   },
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "otpPolicyCodeReusable": false,
+  "browserFlow": "site-login",
+  "resetCredentialsFlow": "password-reset",
+  "authenticationFlows": [
+    {"id": "00000000-0000-4000-8000-000000000301", "alias": "panel-login", "description": "Yönetim paneli: her girişte parola, yöneticiye bir de telefon kodu", "providerId": "basic-flow", "topLevel": true, "builtIn": false, "authenticationExecutions": [
+      {"authenticatorFlow": true, "flowAlias": "panel-password", "requirement": "CONDITIONAL", "priority": 10},
+      {"authenticatorFlow": true, "flowAlias": "panel-code", "requirement": "CONDITIONAL", "priority": 20}
+    ]},
+    {"id": "00000000-0000-4000-8000-000000000302", "alias": "panel-password", "description": "1. kademe: parola", "providerId": "basic-flow", "topLevel": false, "builtIn": false, "authenticationExecutions": [
+      {"authenticatorFlow": false, "authenticator": "conditional-level-of-authentication", "authenticatorConfig": "panel-password-level", "requirement": "REQUIRED", "priority": 10},
+      {"authenticatorFlow": false, "authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 20}
+    ]},
+    {"id": "00000000-0000-4000-8000-000000000303", "alias": "panel-code", "description": "2. kademe: yöneticinin telefon kodu", "providerId": "basic-flow", "topLevel": false, "builtIn": false, "authenticationExecutions": [
+      {"authenticatorFlow": false, "authenticator": "conditional-level-of-authentication", "authenticatorConfig": "panel-code-level", "requirement": "REQUIRED", "priority": 10},
+      {"authenticatorFlow": false, "authenticator": "conditional-user-role", "authenticatorConfig": "panel-code-role", "requirement": "REQUIRED", "priority": 20},
+      {"authenticatorFlow": false, "authenticator": "auth-otp-form", "requirement": "REQUIRED", "priority": 30}
+    ]},
+    {"id": "00000000-0000-4000-8000-000000000304", "alias": "site-login", "description": "Site: parola. Telefonu olan kişi telefon eklerken kod da girer", "providerId": "basic-flow", "topLevel": true, "builtIn": false, "authenticationExecutions": [
+      {"authenticatorFlow": false, "authenticator": "auth-cookie", "requirement": "ALTERNATIVE", "priority": 10},
+      {"authenticatorFlow": true, "flowAlias": "site-forms", "requirement": "ALTERNATIVE", "priority": 20}
+    ]},
+    {"id": "00000000-0000-4000-8000-000000000305", "alias": "site-forms", "description": "Sitenin giriş formları", "providerId": "basic-flow", "topLevel": false, "builtIn": false, "authenticationExecutions": [
+      {"authenticatorFlow": true, "flowAlias": "site-password", "requirement": "CONDITIONAL", "priority": 10},
+      {"authenticatorFlow": true, "flowAlias": "site-code", "requirement": "CONDITIONAL", "priority": 20}
+    ]},
+    {"id": "00000000-0000-4000-8000-000000000306", "alias": "site-password", "description": "1. kademe: parola", "providerId": "basic-flow", "topLevel": false, "builtIn": false, "authenticationExecutions": [
+      {"authenticatorFlow": false, "authenticator": "conditional-level-of-authentication", "authenticatorConfig": "site-password-level", "requirement": "REQUIRED", "priority": 10},
+      {"authenticatorFlow": false, "authenticator": "auth-username-password-form", "requirement": "REQUIRED", "priority": 20}
+    ]},
+    {"id": "00000000-0000-4000-8000-000000000307", "alias": "site-code", "description": "2. kademe: telefonu olanın kodu", "providerId": "basic-flow", "topLevel": false, "builtIn": false, "authenticationExecutions": [
+      {"authenticatorFlow": false, "authenticator": "conditional-level-of-authentication", "authenticatorConfig": "site-code-level", "requirement": "REQUIRED", "priority": 10},
+      {"authenticatorFlow": false, "authenticator": "conditional-user-configured", "requirement": "REQUIRED", "priority": 20},
+      {"authenticatorFlow": false, "authenticator": "auth-otp-form", "requirement": "REQUIRED", "priority": 30}
+    ]},
+    {"id": "00000000-0000-4000-8000-000000000308", "alias": "password-reset", "description": "Parola sıfırlama: telefonu olandan kod da istenir", "providerId": "basic-flow", "topLevel": true, "builtIn": false, "authenticationExecutions": [
+      {"authenticatorFlow": false, "authenticator": "reset-credentials-choose-user", "requirement": "REQUIRED", "priority": 10},
+      {"authenticatorFlow": false, "authenticator": "reset-credential-email", "requirement": "REQUIRED", "priority": 20},
+      {"authenticatorFlow": false, "authenticator": "reset-password", "requirement": "REQUIRED", "priority": 30},
+      {"authenticatorFlow": true, "flowAlias": "password-reset-code", "requirement": "CONDITIONAL", "priority": 40}
+    ]},
+    {"id": "00000000-0000-4000-8000-000000000309", "alias": "password-reset-code", "description": "Telefonu olanın kodu", "providerId": "basic-flow", "topLevel": false, "builtIn": false, "authenticationExecutions": [
+      {"authenticatorFlow": false, "authenticator": "conditional-user-configured", "requirement": "REQUIRED", "priority": 10},
+      {"authenticatorFlow": false, "authenticator": "auth-otp-form", "requirement": "REQUIRED", "priority": 20}
+    ]},
+    {"id": "00000000-0000-4000-8000-000000000310", "alias": "dev-token", "description": "Yalnızca codit-dev: kod sormadan token", "providerId": "basic-flow", "topLevel": true, "builtIn": false, "authenticationExecutions": [
+      {"authenticatorFlow": false, "authenticator": "direct-grant-validate-username", "requirement": "REQUIRED", "priority": 10},
+      {"authenticatorFlow": false, "authenticator": "direct-grant-validate-password", "requirement": "REQUIRED", "priority": 20}
+    ]}
+  ],
+  "authenticatorConfig": [
+    {"alias": "panel-password-level", "config": {"loa-condition-level": "1", "loa-max-age": "0"}},
+    {"alias": "panel-code-level", "config": {"loa-condition-level": "2", "loa-max-age": "0"}},
+    {"alias": "panel-code-role", "config": {"condUserRole": "admin", "negate": "false"}},
+    {"alias": "site-password-level", "config": {"loa-condition-level": "1", "loa-max-age": "2592000"}},
+    {"alias": "site-code-level", "config": {"loa-condition-level": "2", "loa-max-age": "0"}}
+  ],
   "requiredActions": [
+    {"alias": "CONFIGURE_TOTP", "name": "Configure OTP", "providerId": "CONFIGURE_TOTP", "enabled": true, "defaultAction": false, "priority": 10},
     {"alias": "UPDATE_PROFILE", "name": "Update Profile", "providerId": "UPDATE_PROFILE", "enabled": true, "defaultAction": false, "priority": 40},
     {"alias": "VERIFY_EMAIL", "name": "Verify Email", "providerId": "VERIFY_EMAIL", "enabled": true, "defaultAction": false, "priority": 50},
     {"alias": "UPDATE_PASSWORD", "name": "Update Password", "providerId": "UPDATE_PASSWORD", "enabled": true, "defaultAction": false, "priority": 57},
@@ -198,7 +260,12 @@
         "pkce.code.challenge.method": "S256",
         "client.session.idle.timeout": "3600",
         "client.session.max.lifespan": "43200",
-        "login_theme": "codit-admin"
+        "login_theme": "codit-admin",
+        "acr.loa.map": "{\"password\":1,\"mfa\":2}",
+        "default.acr.values": "mfa"
+      },
+      "authenticationFlowBindingOverrides": {
+        "browser": "00000000-0000-4000-8000-000000000301"
       },
       "protocolMappers": [
         {
@@ -291,6 +358,12 @@
       "clientId": "codit-dev",
       "name": "Yalnızca yerel geliştirme: parolayla token",
       "enabled": "${KEYCLOAK_DEV_CLIENT_ENABLED}",
+      "attributes": {
+        "acr.loa.map": "{\"mfa\":1}"
+      },
+      "authenticationFlowBindingOverrides": {
+        "direct_grant": "00000000-0000-4000-8000-000000000310"
+      },
       "publicClient": true,
       "standardFlowEnabled": false,
       "directAccessGrantsEnabled": true,
@@ -474,7 +547,8 @@
       "serviceAccountClientId": "account-service",
       "clientRoles": {
         "realm-management": [
-          "manage-users"
+          "manage-users",
+          "view-realm"
         ]
       }
     }
@@ -492,7 +566,8 @@
       {
         "client": "account-service",
         "roles": [
-          "manage-users"
+          "manage-users",
+          "view-realm"
         ]
       }
     ]

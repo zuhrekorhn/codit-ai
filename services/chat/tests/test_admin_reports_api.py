@@ -26,7 +26,7 @@ pytestmark = pytest.mark.anyio
 REPORTS = "/v1/admin/chat/reports"
 COUNTS = "/v1/admin/chat/report-counts"
 AUDIT_LOGS = "/v1/admin/chat/audit-logs"
-ADMIN = User(uuid.uuid4(), frozenset(), frozenset({"admin", "user"}))
+ADMIN = User(uuid.uuid4(), frozenset(), frozenset({"admin", "user"}), second_factor=True)
 
 
 @pytest.fixture

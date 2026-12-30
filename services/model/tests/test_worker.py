@@ -69,6 +69,18 @@ async def broker(rabbitmq_url: str) -> AsyncIterator[tuple[str, AbstractQueue]]:
         await exchange.delete()
 
 
+@pytest.fixture
+async def alive(rabbitmq_url: str) -> AsyncIterator[AbstractQueue]:
+    """Worker'ın dinlediği geçici kuyruk. Çalışan worker'ın gerçek kuyruğuna dokunulmaz."""
+    # connect_robust bildiği kuyruğu bellekten verir, dinleyen sayısı eski kalır.
+    connection = await aio_pika.connect(rabbitmq_url)
+    async with connection:
+        channel = await connection.channel()
+        queue = await channel.declare_queue(f"test.alive.{secrets.token_hex(4)}", durable=True)
+        yield queue
+        await queue.delete(if_unused=False, if_empty=False)
+
+
 async def _first_message(queue: AbstractQueue, seconds: float = 10) -> AbstractIncomingMessage:
     arrived: asyncio.Queue[AbstractIncomingMessage] = asyncio.Queue()
     tag = await queue.consume(arrived.put, no_ack=True)
@@ -82,6 +94,7 @@ async def test_worker_olayi_model_adiyla_gonderir_ve_istenince_durur(
     engine: AsyncEngine,
     worker_settings: ModelWorkerSettings,
     broker: tuple[str, AbstractQueue],
+    alive: AbstractQueue,
 ) -> None:
     exchange, queue = broker
     async with AsyncSession(engine) as session, session.begin():
@@ -90,11 +103,15 @@ async def test_worker_olayi_model_adiyla_gonderir_ve_istenince_durur(
         )
     stop = asyncio.Event()
 
-    task = asyncio.create_task(run(worker_settings, stop, exchange=exchange))
+    task = asyncio.create_task(
+        run(worker_settings, stop, exchange=exchange, alive_queue=alive.name)
+    )
     message = await _first_message(queue)
+    seen = await alive.channel.declare_queue(alive.name, passive=True)
     stop.set()
     await asyncio.wait_for(task, timeout=10)
 
+    assert seen.declaration_result.consumer_count == 1
     event = json.loads(message.body)
     assert message.routing_key == "model.tried"
     assert event["producer"] == "model"
@@ -105,13 +122,16 @@ async def test_worker_gonderileli_yedi_gunu_gecen_olayi_siler(
     engine: AsyncEngine,
     worker_settings: ModelWorkerSettings,
     broker: tuple[str, AbstractQueue],
+    alive: AbstractQueue,
 ) -> None:
     exchange, _ = broker
     old = await _sent_event(engine, "8 days")
     recent = await _sent_event(engine, "6 days")
     stop = asyncio.Event()
 
-    task = asyncio.create_task(run(worker_settings, stop, exchange=exchange))
+    task = asyncio.create_task(
+        run(worker_settings, stop, exchange=exchange, alive_queue=alive.name)
+    )
     left = await _events_without(engine, old)
     stop.set()
     await asyncio.wait_for(task, timeout=10)

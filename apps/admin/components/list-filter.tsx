@@ -1,4 +1,4 @@
-// Tarih seçici ve istenirse tek bir açılır kutu. Seçim adreste durur, bu yüzden liste baştan başlar.
+// Tarih seçici ve istenirse açılır kutular. Seçim adreste durur, bu yüzden liste baştan başlar.
 import { Alert } from "@codit/ui/components/alert";
 import { Button } from "@codit/ui/components/button";
 
@@ -16,21 +16,31 @@ type Props = {
   // null: tarih seçilmedi, bütün kayıtlar listeleniyor.
   chosen: ChosenRange | { error: string } | null;
   // Verilmezse yalnızca tarih seçilir.
-  choice?: {
+  choices?: {
     name: string;
     label: string;
     all: string;
     value?: string;
     options: readonly { key: string; name: string }[];
-  };
+  }[];
   // Süzgeç olmayan ama adreste kalması gerekenler, ör. seçili sekme.
   kept?: Record<string, string>;
 };
 
-export function ListFilter({ href, hash = "", query, today, chosen, choice, kept = {} }: Props) {
+export function ListFilter({
+  href,
+  hash = "",
+  query,
+  today,
+  chosen,
+  choices = [],
+  kept = {},
+}: Props) {
   const range = chosen && "range" in chosen ? chosen : null;
   const dates = range ? rangeParams(range) : {};
-  const picked: Record<string, string> = choice?.value ? { [choice.name]: choice.value } : {};
+  const picked = Object.fromEntries(
+    choices.flatMap(({ name, value }) => (value ? [[name, value]] : [])),
+  );
   return (
     <div className="flex flex-col gap-3">
       <RangePicker
@@ -42,12 +52,14 @@ export function ListFilter({ href, hash = "", query, today, chosen, choice, kept
         kept={{ ...kept, ...picked }}
         all={{ name: "Hepsi", isChosen: chosen === null }}
       />
-      {choice && (
+      {choices.length > 0 && (
         <form action={`${href}${hash}`} className="flex flex-wrap items-end gap-3 text-sm">
           {Object.entries({ ...kept, ...dates }).map(([name, value]) => (
             <input key={name} type="hidden" name={name} value={value} />
           ))}
-          <Choice {...choice} options={optionsOf(choice.options)} />
+          {choices.map((choice) => (
+            <Choice key={choice.name} {...choice} options={optionsOf(choice.options)} />
+          ))}
           <Button type="submit" variant="outline">
             Uygula
           </Button>

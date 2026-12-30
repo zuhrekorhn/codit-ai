@@ -28,6 +28,8 @@ uv run python -c "import secrets; print(secrets.token_urlsafe(24))"
 
 Dosya deposunun iki anahtarı (`MEDIA_JOBS_STORAGE_ACCESS_KEY`, `MEDIA_JOBS_STORAGE_SECRET_KEY`) 21 Aralık 2026'da eklendi. Daha önce oluşturulmuş bir `.env`'de bu satırlar yok. Onları `.env.example`'dan kopyala ve değerlerini aşağıdaki "Dosya deposu" bölümündeki komutla üret. Yoksa `docker compose up` eksik değeri yazıp durur.
 
+Altı `*_APP_DB_PASSWORD` satırı da 30 Aralık 2026'da eklendi. Eski bir `.env`'e nasıl ekleneceği aşağıdaki "Az yetkili ikinci kullanıcı" bölümünde.
+
 ## PostgreSQL
 
 Her iş servisinin kendi veritabanı ve o veritabanının sahibi olan kendi kullanıcısı var. Veritabanı ile kullanıcının adı aynıdır: `account`, `chat`, `model`, `billing`, `usage` ve `media_jobs`. Veritabanı adında tire kullanılamadığı için `media-jobs` servisinin veritabanı `media_jobs` adını taşır. Keycloak ve LiteLLM de verisini aynı kuralla kendi `keycloak` ve `litellm` veritabanında tutar.
@@ -44,13 +46,32 @@ Sonra `.env`'deki `CHAT_DB_PASSWORD` değerini de aynı parolayla güncelle. Yö
 
 Redis parolasını `.env`'de değiştirip `docker compose up -d` çalıştırmak yeterli. Redis parolayı her açılışta yeniden okur.
 
-Bağlantı bilgileri:
+### Az yetkili ikinci kullanıcı
+
+Her iş servisinin bir de az yetkili kullanıcısı var. Adı veritabanının adına `_app` eklenerek oluşur, ör. `chat_app`. Bu kullanıcı satır okur, ekler, değiştirir ve siler. Tablo yapısını değiştiremez. Denetim kaydında (`tbl_audit_logs`) yalnızca okur ve ekler, kaydın tarihini de kendisi seçemez. Veritabanının sahibi ise tabloyu koruyan tetikleyicileri kapatabilir. Bu yüzden servisler, worker'lar ve `model-seed` az yetkili kullanıcıyla bağlanır. Sahip kullanıcıyı yalnızca `migrate` adımları kullanır.
+
+Kullanıcıları `infra/postgres/init/02-app-roles.sh` betiği açar. Boş kurulumda kendiliğinden çalışır. Dolu bir veritabanında önce `.env`'e `*_APP_DB_PASSWORD` satırlarını ekle, sonra sırayla şunları çalıştır:
+
+```
+docker compose up -d --wait postgres
+docker compose exec postgres bash /docker-entrypoint-initdb.d/02-app-roles.sh
+docker compose --profile apps up -d
+```
+
+İlk komut PostgreSQL'i yeni ayarlarla yeniden açar, veriler durur. Son komut `migrate` adımlarını yeniden çalıştırır, izinleri onlar verir. Kullanıcı henüz yoksa `migrate` hata verip durur ve çalıştırılacak komutu yazar. Servisler o zaman açılmaz. Betiği tekrar çalıştırmak zararsızdır. Bu kullanıcıların parolasını değiştirmek için de `.env`'i güncelleyip aynı üç komutu çalıştırmak yeter.
+
+Docker dışında elle açtığın bir servis `.env`'deki `*_DATABASE_URL` adresini kullanır. O adres sahip kullanıcınındır, çünkü `alembic` komutu da aynı ayarı okur ve tablo açabilmesi gerekir.
+
+Tek bir veritabanının yedeği (`pg_dump`) kullanıcıları içermez. Boş bir PostgreSQL'e dönerken önce iki betikle kullanıcıları aç, sonra yedeği yükle, en son `migrate` adımlarını çalıştır.
+
+### Bağlantı bilgileri
 
 | | Değer |
 |---|---|
 | Adres | `127.0.0.1:5432` |
 | Yönetici | `postgres`, parolası `POSTGRES_PASSWORD` |
-| Servis kullanıcısı | servisin adı, parolası `<SERVİS>_DB_PASSWORD` |
+| Sahip kullanıcı | servisin adı, parolası `<SERVİS>_DB_PASSWORD` |
+| Az yetkili kullanıcı | `<servis>_app`, parolası `<SERVİS>_APP_DB_PASSWORD` |
 
 Tabloları ve satırları görmek için VS Code'daki PostgreSQL eklentisini (`ms-ossdata.vscode-pgsql`) kullanıyorum. Eklenti, projenin önerilen eklentileri arasında. Yeni bağlantı açarken sunucu `127.0.0.1`, port `5432`, kullanıcı `postgres` ve parola `.env`'deki `POSTGRES_PASSWORD` olur. Bu bağlantıda bütün veritabanları görünür.
 
@@ -157,17 +178,18 @@ docker compose --profile apps restart traefik
 
 | Yol | Servis |
 |---|---|
-| `/v1/me`, `/v1/trial-sessions` | `account` |
-| `/v1/workspaces/{id}/conversations`, `/v1/workspaces/{id}/messages`, `/v1/trial/` | `chat` |
-| `/v1/models`, `/v1/admin/models`, `/v1/admin/routing-rules`, `/v1/admin/system-prompts`, `/v1/admin/eval-sets`, `/v1/admin/eval-runs`, `/v1/admin/model/` | `model` |
+| `/v1/me`, `/v1/signup-options`, `/v1/trial-sessions`, `/v1/admin/users/`, `/v1/admin/account/` | `account` |
+| `/v1/workspaces/{id}/conversations`, `/v1/workspaces/{id}/messages`, `/v1/trial/`, `/v1/admin/chat/` | `chat` |
+| `/v1/models`, `/v1/admin/models`, `/v1/admin/known-models`, `/v1/admin/providers`, `/v1/admin/price-changes`, `/v1/admin/routing-rules`, `/v1/admin/moderation-topics`, `/v1/admin/moderation-blocks`, `/v1/admin/system-prompts`, `/v1/admin/eval-sets`, `/v1/admin/eval-comparisons`, `/v1/admin/eval-readings`, `/v1/admin/eval-runs`, `/v1/admin/model/` | `model` |
 | `/v1/admin/usage/` | `usage` |
 | `/v1/workspaces/{id}/credits`, `/v1/admin/workspaces/{id}/credits`, `credit-entries` ve `credit-grants`, `/v1/admin/billing/` | `billing` |
+| `/v1/workspaces/{id}/files`, `/v1/workspaces/{id}/files/{id}/content`, `/v1/workspaces/{id}/media/estimate`, `/v1/admin/media-jobs/` | `media-jobs` |
 
 - Tabloda olmayan her yol `404` alır.
-- `/internal/` uçları, `/health` ve `/ready` dışarıya hiç açılmaz.
-- Traefik account'un, chat'in, model'in, usage'ın ve billing'in `/health` ucuna bakar. Servis çalışmıyorsa ona istek göndermez, istek `503` alır. `/ready`'ye bilerek bakmaz. Baksaydı veritabanı kısa süre kapanınca istekler servise hiç ulaşmazdı ve arayüz ortak hata biçimi yerine Traefik'in düz metnini alırdı.
+- `/internal/` uçları, `/health`, `/ready` ve `/status` dışarıya hiç açılmaz.
+- Traefik account'un, chat'in, model'in, usage'ın, billing'in ve media-jobs'un `/health` ucuna bakar. Servis çalışmıyorsa ona istek göndermez, istek `503` alır. `/ready`'ye bilerek bakmaz. Baksaydı veritabanı kısa süre kapanınca istekler servise hiç ulaşmazdı ve arayüz ortak hata biçimi yerine Traefik'in düz metnini alırdı.
 
-Tablo sözleşmelerdeki yollarla birebir eşleşmeli. `tests/infra/test_traefik_routes.py` her dış ucun kendi servisine gittiğini, iç uçların, `/health`'in ve `/ready`'nin hiçbir yere gitmediğini denetler. Sözleşmeye yeni bir dış uç eklersen bu dosyaya da eklemen gerekir, yoksa test kırmızı olur.
+Tablo sözleşmelerdeki yollarla birebir eşleşmeli. `tests/infra/test_traefik_routes.py` her dış ucun kendi servisine gittiğini, iç uçların, `/health`'in, `/ready`'nin ve `/status`'ün hiçbir yere gitmediğini denetler. Sözleşmeye yeni bir dış uç eklersen bu dosyaya da eklemen gerekir, yoksa test kırmızı olur.
 
 ### Akan cevaplar
 
@@ -230,9 +252,9 @@ Grafana'da "Dashboards" altında **Olaylar ve arka plan işleri** adlı bir pano
 
 | Kart | Kırmızıysa ne olmuş | Nereye bakarım |
 |---|---|---|
-| İşlenemeyen mesaj | Bir olay beş kez denenmiş ve ölü mektup kuyruğuna düşmüş. | Worker'ın log'undaki hataya bakarım. Hatayı düzelttikten sonra mesajı asıl kuyruğuna geri taşırım. |
+| İşlenemeyen mesaj | Bir olay ölü mektup kuyruğuna düşmüş. Ya beş kez denenmiş ve işlenememiş ya da worker onu tanımadığı için hiç denenmemiş. Worker eski koddayken kuyruğa yeni bir olay türü bağlanırsa ikincisi olur. | Worker'ın log'undaki hataya bakarım. Hatayı düzelttikten sonra mesajı asıl kuyruğuna geri taşırım. |
 | En eski bekleyen olay | Servisin yazdığı bir olay 5 dakikadır kuyruğa gidemiyor. | RabbitMQ'nun açık olduğuna ve worker'ın log'unda `outbox.publish_failed` satırına bakarım. |
-| Dinlenmeyen kuyruk | Bir kuyruğu kimse okumuyor. | O servisin worker'ı çalışıyor mu diye bakarım. |
+| Dinlenmeyen kuyruk | Bir kuyruğu kimse okumuyor. `.alive` ile biten kuyruklar `account-worker` ve `model-worker`'ın açık olduğunu gösterir. | O servisin worker'ı çalışıyor mu diye bakarım. |
 | Relay son çalışma | Olayları taşıyan süreç 5 dakikadır başarılı bir tur yapmamış. | Worker'ı ve veritabanını kontrol ederim. |
 
 En alttaki "Defter kontrolü" satırı `billing`'in saatlik kontrolünün bulduklarını gösterir. Her sayının anlamı `services/billing/README.md` dosyasında. Worker açıldıktan sonra ilk 15 dakika "Veri yok" görünür.
@@ -365,7 +387,7 @@ Token 5 dakika geçerlidir. Süresi dolunca betiği yeniden çalıştır.
 - `codit-dev`: parolayla doğrudan token veren istemci. Yalnızca yerel geliştirme içindir. `.env`'de `KEYCLOAK_DEV_CLIENT_ENABLED=true` değilse kapalıdır. Staging'de ve canlıda hiçbir zaman açılmaz.
 - `chat`: chat servisinin diğer servisleri çağırırken kullandığı istemci. Yalnızca client credentials ile token alır, parolayla giriş ve tarayıcı akışı kapalıdır. Sırrı `.env`'deki `KEYCLOAK_CHAT_CLIENT_SECRET`. Token'da `azp: chat` ve `aud: codit-api` yazar. Kullanıcı bilgisi (`uid`, `wids`, `roles`) yoktur. Token'ı `codit_platform.http_client.ServiceTokenProvider` alır (`libs/platform/README.md`).
 - `media-jobs`: media-jobs servisinin model'den görselin fiyatını alırken ve billing'de yer ayırırken kullandığı istemci. `chat` istemcisinin kopyasıdır: yalnızca client credentials ile token alır, sırrı `.env`'deki `KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET`, token'da `azp: media-jobs` ve `aud: codit-api` yazar.
-- `account-service`: account'un Keycloak'a `uid`, `wids` ve `consents` yazarken kullandığı istemci. Yalnızca client credentials ile token alır. Sırrı `.env`'deki `KEYCLOAK_ACCOUNT_CLIENT_SECRET`. Tek yetkisi `manage-users`. Bu yetki bütün kullanıcıları değiştirebilir, bu yüzden sır yalnızca account'a verilir. Token'ının hedefi Keycloak'ın yönetim API'sidir (`kc-admin-api` kapsamı), bizim servislerde geçmez. Adı `account` değil, çünkü Keycloak bu adla bir istemciyi kendisi açar.
+- `account-service`: account'un Keycloak'a `uid`, `wids` ve `consents` yazarken kullandığı istemci. Yalnızca client credentials ile token alır. Sırrı `.env`'deki `KEYCLOAK_ACCOUNT_CLIENT_SECRET`. İki yetkisi var. `manage-users` bütün kullanıcıları değiştirebilir ve rol verebilir, bu yüzden sır yalnızca account'a verilir. `view-realm` yalnızca okur, yöneticileri listelemek için gerekiyor (ADR 0012). Realm'i bu yetkiden önce yüklediysen `uv run python scripts/keycloak_admin.py update-permissions` komutu onu ekler. Token'ının hedefi Keycloak'ın yönetim API'sidir (`kc-admin-api` kapsamı), bizim servislerde geçmez. Adı `account` değil, çünkü Keycloak bu adla bir istemciyi kendisi açar.
 
 Diğer servislerin istemcileri, o servis ilk kez başka bir servisi çağırdığında eklenecek. Servis istemcisinin adı servisin adıdır, çünkü çağrılan servis `azp`'ye bakarak izin verir (`contracts/openapi/README.md`, 5. bölüm). `tests/infra/test_keycloak_realm.py` servis istemcilerinin bu kurala uyduğunu denetler. Yeni bir servis istemcisi eklenince adı bu testteki listeye de yazılır.
 
@@ -501,10 +523,48 @@ docker compose --profile auth up -d --wait keycloak
 Aşağıdaki komut istemciyi realm dosyasından okuyup ekler ve `codit-web`'in token'ından admin rolünü çıkarır. Sırrı konteynerin içinden alır, ekrana yazmaz:
 
 ```powershell
-uv run python -c "import json; c = next(c for c in json.load(open('infra/keycloak/realm/codit-realm.json', encoding='utf-8'))['clients'] if c['clientId'] == 'codit-admin'); del c['secret']; print(json.dumps(c))" | docker compose exec -T keycloak sh -c 'cd /tmp; LC_ALL=C sed s/^[^{]*// > panel.json; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k create clients --config $c -r codit -f panel.json -s secret=$KEYCLOAK_PANEL_CLIENT_SECRET && id=$($k get clients --config $c -r codit -q clientId=codit-web --fields id --format csv --noquotes) && (echo [; $k get roles/user --config $c -r codit; echo ]) | $k create clients/$id/scope-mappings/realm --config $c -r codit -f - && $k update clients/$id --config $c -r codit -s fullScopeAllowed=false; rm -f $c panel.json'
+uv run python -c "import json; c = next(c for c in json.load(open('infra/keycloak/realm/codit-realm.json', encoding='utf-8'))['clients'] if c['clientId'] == 'codit-admin'); del c['secret'], c['authenticationFlowBindingOverrides']; print(json.dumps(c))" | docker compose exec -T keycloak sh -c 'cd /tmp; LC_ALL=C sed s/^[^{]*// > panel.json; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k create clients --config $c -r codit -f panel.json -s secret=$KEYCLOAK_PANEL_CLIENT_SECRET && id=$($k get clients --config $c -r codit -q clientId=codit-web --fields id --format csv --noquotes) && (echo [; $k get roles/user --config $c -r codit; echo ]) | $k create clients/$id/scope-mappings/realm --config $c -r codit -f - && $k update clients/$id --config $c -r codit -s fullScopeAllowed=false; rm -f $c panel.json'
 ```
 
 Komutu ikinci kez çalıştırırsan istemci zaten var diye hata verir ve hiçbir şeyi değiştirmez.
+
+Bu komut istemciyi telefon kodu olmadan ekler. Ardından aşağıdaki `update-login` komutunu da çalıştır.
+
+### Yöneticinin iki adımlı girişi
+
+Yönetici panele girerken paroladan sonra telefonundaki doğrulama uygulamasının kodunu da girer. İlk girişinde sayfadaki kareyi uygulamaya okutup telefonunu tanıtır. Siteye normal girişte kod sorulmaz. Akışlar realm dosyasının `authenticationFlows` bölümündedir.
+
+Realm'i #306'dan önce yüklediysen akışları realm'i silmeden şu komutla kurabilirsin. Kullanıcılar yerinde kalır:
+
+```powershell
+uv run python scripts/keycloak_admin.py update-login
+```
+
+Komutu ikinci kez çalıştırmanın zararı yok, yalnızca eksik olanı tamamlar. Yarıda kalırsa eski giriş çalışmayı sürdürür, komutu yeniden çalıştırman yeter. Kullanılan bir akış dosyadakinden farklıysa komut ona dokunmaz ve durur. O zaman realm'i silip yeniden yükle ya da akışı yönetim ekranından düzelt.
+
+Telefonunu kaybeden yönetici için:
+
+```powershell
+uv run python scripts/keycloak_admin.py reset-phone ad@ornek.com
+```
+
+Bu komut hesabın telefonunu ve parolasını siler, açık oturumlarını kapatır. Yönetici sonra giriş sayfasındaki "Parolanı mı unuttun?" bağlantısıyla yeni parola koyar ve panele girip yeni telefonunu tanıtır. Parolayı da siliyorum, çünkü yalnızca telefon silinseydi parolayı bilen ilk kişi kendi telefonunu tanıtabilirdi. Komutu çalıştırmadan önce isteyenin gerçekten o yönetici olduğundan emin ol.
+
+İlk yöneticiyi açmak ya da hiç yönetici kalmadıysa yenisini eklemek için:
+
+```powershell
+uv run python scripts/keycloak_admin.py grant-admin ad@ornek.com
+```
+
+Kişi önce siteye üye olmalı, e-postasını doğrulamalı ve siteye bir kez girmiş olmalı. Komut eski parolasını ve telefonunu siler. Kişi giriş sayfasındaki "Parolanı mı unuttun?" bağlantısıyla yeni parola koyar ve panelde telefonunu tanıtır. Bu yüzden Keycloak'ın e-posta gönderebiliyor olması gerekir. Zaten yönetici olan kişide hiçbir şey değişmez. Komut işlem geçmişine kayıt yazmaz.
+
+Beş yanlış denemeden sonra Keycloak hesabı bir süre kilitler. Beklemeden açmak için:
+
+```powershell
+uv run python scripts/keycloak_admin.py unlock ad@ornek.com
+```
+
+Kurtarma kodlarını (`CONFIGURE_RECOVERY_AUTHN_CODES`) açma. Denediğimde kod sayfası yalnızca parolayla açılıyordu, yani ikinci adım atlanıyordu.
 
 ### media-jobs istemcisini eklemek
 
@@ -676,6 +736,8 @@ docker compose --profile llm up -d --force-recreate --no-deps litellm-keys
 ```
 
 Bir servis LiteLLM'den `401` alıyorsa önce bu adımın çıktısına bakılır: `docker compose --profile llm logs litellm-keys`.
+
+Anahtarların hangi uçlara gidebildiği `infra/litellm/keys.py` dosyasında yazıyor. Bu liste değişince de adımı yeniden çalıştırmak gerekir, yoksa servis yeni uçtan `403` alır. İçerik denetiminde bunu fark etmek zordur: denetim cevap vermeyince metin denetlenmeden geçer, yalnızca `model`'in logunda `moderation.unavailable` satırı görünür.
 
 Veritabanına mesaj yazılmadığını ve anahtarın şifreli durduğunu şu komut dener. LiteLLM'in sürümünü değiştirince bunu da çalıştırırım:
 

@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { loadAdmin } from "@/lib/admin";
+import { loadAdmins } from "@/lib/admins";
 import { gatewayClient } from "@/lib/bff";
 import { problem, servers, startFakeServers } from "@/test/fake-servers";
 import { plan } from "@/test/offers";
@@ -12,12 +13,14 @@ import { user } from "@/test/users";
 import Page from "./page";
 
 vi.mock("@/lib/admin", () => ({ loadAdmin: vi.fn() }));
+vi.mock("@/lib/admins", () => ({ loadAdmins: vi.fn() }));
 
 beforeEach(() => {
   startFakeServers();
   vi.spyOn(console, "error").mockImplementation(() => {});
   const client = gatewayClient("erisim");
   vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client, userId: "u1" });
+  vi.mocked(loadAdmins).mockResolvedValue({ status: "ready", admins: [] });
 });
 afterEach(cleanup);
 
@@ -113,6 +116,26 @@ test("sayfalar arasında imleçle gezilir", async () => {
   );
 });
 
+test("denetim ayarı konusunun adıyla yazar ve sayfasına bağlanır", async () => {
+  const asked = await open({
+    logs: page([
+      auditLog({
+        action: "moderation_topic.updated",
+        target_type: "moderation_topic",
+        target_id: "text/hate",
+        before: { is_enabled: true, level: "low" },
+        after: { is_enabled: false, level: "low" },
+      }),
+    ]),
+    query: { konu: "denetim" },
+  });
+
+  expect(asked.get("topic")).toBe("moderation");
+  expect(rows()[0]!.textContent).toMatch(/Denetim ayarı değişti: Nefret söylemi, yazılan metin/);
+  const link = screen.getByRole("link", { name: "Nefret söylemi, yazılan metin" });
+  expect(link.getAttribute("href")).toBe("/denetim");
+});
+
 test("tarih ve konu servise gider, sonraki sayfada ve sekmede doğru taşınır", async () => {
   const query = { baslangic: "2026-12-01", bitis: "2026-12-05", konu: "fiyatlar", imlec: "a" };
   const asked = await open({ logs: page([auditLog()], "c&d"), query });
@@ -136,6 +159,7 @@ test("tarih ve konu servise gider, sonraki sayfada ve sekmede doğru taşınır"
     baslangic: "2026-12-01",
     bitis: "2026-12-05",
     konu: "fiyatlar",
+    yonetici: "",
   });
 });
 
@@ -161,6 +185,165 @@ test("tanınmayan konu yok sayılır", async () => {
 
   expect(asked.get("topic")).toBeNull();
   expect(screen.getByText("Henüz bir işlem yok.")).toBeDefined();
+});
+
+// Hesabını silen herkesin adı aynıdır, kısa kimliği yazmazsa ikisi karışır.
+test("işlemi yapan yöneticinin adı yazar, okunamazsa ya da silinmişse kısa kimliği", async () => {
+  const actors = ["u1", "u7", "u7", "12345678-a", "87654321-b"];
+  const asked: string[] = [];
+  servers.service = (request: Request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === LOGS) {
+      return page(actors.map((id, n) => auditLog({ id: `l${n}`, actor_user_id: id })))();
+    }
+    if (!pathname.startsWith("/v1/admin/users/")) return Response.json({ items: [] });
+    asked.push(pathname.split("/").at(-1)!);
+    if (pathname.endsWith("/u7")) {
+      return Response.json({ ...user({ display_name: "Deniz Can" }), email_available: true });
+    }
+    if (pathname.endsWith("/12345678-a")) return problem(500, "internal_error");
+    const deleted = user({
+      display_name: "Silinmiş kullanıcı",
+      deleted_at: "2026-12-01T00:00:00Z",
+    });
+    return Response.json({ ...deleted, email_available: true });
+  };
+  render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }));
+
+  expect(asked.sort()).toEqual(["12345678-a", "87654321-b", "u7"]);
+  const people = rows().map((row) => row.querySelector("time")!.nextElementSibling!.textContent);
+  expect(people).toEqual([
+    "Sen",
+    "Deniz Can",
+    "Deniz Can",
+    "Yönetici 12345678",
+    "Yönetici 87654321",
+  ]);
+});
+
+describe("yönetici süzgeci", () => {
+  const DENIZ = "a1000000-0000-4000-8000-000000000002";
+  const FORMER = "b2000000-0000-4000-8000-000000000003";
+  const account = (user_id: string | null, display_name: string) => ({
+    user_id,
+    display_name,
+    email: null,
+    has_phone: true,
+    is_blocked: false,
+  });
+  const admins = [account("u1", "Ayşe"), account(DENIZ, "Deniz Can"), account(null, "Elif")];
+  const box = () => screen.getByLabelText<HTMLSelectElement>("Yönetici");
+  const options = () => [...box().options].map((option) => option.text);
+
+  beforeEach(() => {
+    vi.mocked(loadAdmins).mockResolvedValue({ status: "ready", admins });
+  });
+
+  test("seçilen yönetici servise gider, sonraki sayfada ve öbür sekmede kalır", async () => {
+    const asked = await open({
+      logs: page([auditLog()], "c"),
+      query: { yonetici: DENIZ, konu: "fiyatlar" },
+    });
+
+    expect(asked.get("actor_user_id")).toBe(DENIZ);
+    expect(box().value).toBe(DENIZ);
+    const hrefOf = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+    expect(hrefOf("Daha eski işlemler")).toBe(`/islemler?konu=fiyatlar&yonetici=${DENIZ}&imlec=c`);
+    expect(hrefOf("Krediler, paketler ve sınırlar")).toBe(
+      `/islemler?sekme=krediler&yonetici=${DENIZ}`,
+    );
+    expect(hrefOf("Hepsi")).toBe(`/islemler?konu=fiyatlar&yonetici=${DENIZ}`);
+    const current = screen.getByRole("link", { name: "Modeller, kurallar ve promptlar" });
+    expect(current.getAttribute("aria-current")).toBe("page");
+  });
+
+  // Yetkisi kaldırılanın yaptıkları da süzülebilmeli. Siteye girmemiş kişinin kaydı olamaz.
+  test("kutuda şu anki yöneticiler ve sayfadaki işlemleri yapanlar var", async () => {
+    await open({ logs: page([auditLog({ actor_user_id: FORMER }), auditLog({ id: "l2" })]) });
+
+    expect(options()).toEqual(["Bütün yöneticiler", "Sen", "Deniz Can", "Yönetici b2000000"]);
+  });
+
+  test("liste okunamazsa kayıtlar ve seçilen yönetici yine görünür", async () => {
+    vi.mocked(loadAdmins).mockResolvedValue({ status: "unavailable" });
+    await open({ logs: page([]), query: { yonetici: DENIZ } });
+
+    expect(options()).toEqual(["Bütün yöneticiler", "Sen", "Yönetici a1000000"]);
+    expect(screen.getByText(/Seçtiğin süzgeçlere uyan kayıt yok/)).toBeDefined();
+    const clear = screen.getByRole("link", { name: "Süzgeçleri temizle" });
+    expect(clear.getAttribute("href")).toBe("/islemler");
+  });
+
+  // Servis bozuk kimliğe 422 döner. Sayfa onu bozuk imleç sanıp durmadan yeniden açılırdı.
+  test("bozuk kimlik yok sayılır", async () => {
+    const asked = await open({ logs: page([auditLog()]), query: { yonetici: "deniz" } });
+
+    expect(asked.get("actor_user_id")).toBeNull();
+    expect(box().value).toBe("");
+  });
+
+  test("tek konusu olan sekmede de yönetici seçilir", async () => {
+    let asked = "";
+    servers.service = (request: Request) => {
+      asked = new URL(request.url).pathname + new URL(request.url).search;
+      return page([])();
+    };
+    const query = { sekme: "yuklemeler", yonetici: DENIZ };
+    render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+    expect(asked).toBe(`/v1/admin/media-jobs/audit-logs?limit=50&actor_user_id=${DENIZ}`);
+    expect(box().value).toBe(DENIZ);
+    expect(screen.queryByLabelText("Konu")).toBeNull();
+  });
+});
+
+test("yönetici işlemleri kendi konusuyla süzülür", async () => {
+  const asked: string[] = [];
+  servers.service = (request: Request) => {
+    const { pathname, search } = new URL(request.url);
+    if (pathname.startsWith("/v1/admin/users/")) {
+      return Response.json({ ...user({ display_name: "Deniz Can" }), email_available: true });
+    }
+    asked.push(pathname + search);
+    return page([
+      auditLog({
+        action: "user.admin_added",
+        target_type: "user",
+        target_id: "u7",
+        before: null,
+        after: null,
+      }),
+    ])();
+  };
+  const query = { sekme: "kullanicilar", konu: "yoneticiler" };
+  render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+  expect(asked).toEqual(["/v1/admin/account/audit-logs?limit=50&topic=admins"]);
+  expect(rows()[0]!.textContent).toMatch(/Yönetici eklendi: Deniz Can/);
+});
+
+test("kullanıcı raporunu indirme, tarih aralığıyla görünür", async () => {
+  const asked: string[] = [];
+  servers.service = (request: Request) => {
+    const { pathname, search } = new URL(request.url);
+    asked.push(pathname + search);
+    return page([
+      auditLog({
+        action: "user_report.downloaded",
+        target_type: "user_report",
+        target_id: "1",
+        before: null,
+        after: { from: "2026-12-01", to: "2026-12-18" },
+      }),
+    ])();
+  };
+  const query = { sekme: "kullanicilar", konu: "raporlar" };
+  render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+  expect(asked).toEqual(["/v1/admin/account/audit-logs?limit=50&topic=reports"]);
+  expect(rows()[0]!.textContent).toMatch(
+    /Kullanıcı raporu indirildiİlk gün: +1 Aralık 2026Son gün: +18 Aralık 2026/,
+  );
 });
 
 test("bozuk imleçle açılan sayfa ilk sayfaya döner", async () => {
@@ -310,9 +493,32 @@ test("kullanıcılar sekmesinde kimin neden engellendiği adıyla yazar", async 
   // Adı okunamayan üyenin kimliği yazar, bağlantısı yine çalışır.
   const link = within(rows()[2]!).getByRole("link", { name: "u8" });
   expect(link.getAttribute("href")).toBe("/kullanicilar/u8");
-  expect(screen.queryByLabelText("Konu")).toBeNull();
   const older = screen.getByRole("link", { name: "Daha eski işlemler" });
   expect(older.getAttribute("href")).toBe("/islemler?sekme=kullanicilar&imlec=c");
+});
+
+test("misafir ayarının değişikliği yazar, ayar bir üye gibi sorulmaz", async () => {
+  const asked: string[] = [];
+  const log = auditLog({
+    action: "trial_settings.updated",
+    target_type: "trial_settings",
+    target_id: "1",
+    before: { is_open: false, daily_cap: 200 },
+    after: { is_open: true, daily_cap: 2000 },
+  });
+  servers.service = (request: Request) => {
+    const { pathname, search } = new URL(request.url);
+    asked.push(pathname + search);
+    return page([log])();
+  };
+  const query = { sekme: "kullanicilar", konu: "ayarlar" };
+  render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+  expect(asked).toEqual(["/v1/admin/account/audit-logs?limit=50&topic=settings"]);
+  const text = rows()[0]!.textContent;
+  expect(text).toMatch(/Misafir ayarı değişti/);
+  expect(text).toMatch(/Misafir sohbeti: Kapalı Açık/);
+  expect(text).toMatch(/Bütün misafirlerin günlük mesajı: 200 2\.000/);
 });
 
 test("şikâyetler sekmesinde hangi mesaja bakıldığı yazar", async () => {
@@ -329,13 +535,35 @@ test("şikâyetler sekmesinde hangi mesaja bakıldığı yazar", async () => {
     asked.push(pathname + search);
     return page([log])();
   };
-  const query = { sekme: "sikayetler" };
+  const query = { sekme: "sikayetler", konu: "sikayetler" };
   render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
 
-  expect(asked).toEqual(["/v1/admin/chat/audit-logs?limit=50"]);
+  expect(asked).toEqual(["/v1/admin/chat/audit-logs?limit=50&topic=reports"]);
   expect(rows()[0]!.textContent).toMatch(/Sen.*Şikâyete bakıldı: Mesaj d39e26a8$/);
   const link = within(rows()[0]!).getByRole("link", { name: "Mesaj d39e26a8" });
   expect(link.getAttribute("href")).toBe("/sikayetler?durum=bakilan");
+});
+
+test("yükleme sınırının değişikliği kendi sekmesinde, konu süzgeci olmadan görünür", async () => {
+  const asked: string[] = [];
+  const log = auditLog({
+    action: "upload_settings.updated",
+    target_type: "upload_settings",
+    target_id: "1",
+    before: { images_per_hour: 60 },
+    after: { images_per_hour: 100 },
+  });
+  servers.service = (request: Request) => {
+    const { pathname, search } = new URL(request.url);
+    asked.push(pathname + search);
+    return page([log])();
+  };
+  const query = { sekme: "yuklemeler", konu: "ayarlar" };
+  render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+  expect(asked).toEqual(["/v1/admin/media-jobs/audit-logs?limit=50"]);
+  expect(rows()[0]!.textContent).toMatch(/Saatlik yükleme sınırı değişti.*60 100$/);
+  expect(screen.queryByLabelText("Konu")).toBeNull();
 });
 
 test("yetkisi olmayan kullanıcı için kayıt okunmaz", async () => {

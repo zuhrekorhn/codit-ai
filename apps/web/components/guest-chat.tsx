@@ -13,6 +13,7 @@ import type { SavedChat } from "@/lib/use-chat";
 import { ModelsProvider } from "@/lib/use-models";
 
 import { Chat } from "./chat";
+import { SignupRule } from "./signup-rule";
 
 type Props = {
   saved: SavedChat | undefined;
@@ -38,6 +39,9 @@ export function GuestChat({ saved, siteKey, privacyHref, children }: Props) {
           <a href="/auth/login?yeni=1">Üye ol</a>
         </Button>
       </header>
+      <div className="px-4 text-right">
+        <SignupRule />
+      </div>
       <main className="relative flex min-h-0 min-w-0 flex-1 flex-col">
         {children && <div className="px-4 text-center">{children}</div>}
         {/* Misafir model seçmez, listeyi de okuyamaz. */}

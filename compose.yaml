@@ -28,6 +28,13 @@ services:
       MEDIA_JOBS_DB_PASSWORD: ${MEDIA_JOBS_DB_PASSWORD:?.env dosyasında MEDIA_JOBS_DB_PASSWORD yok}
       KEYCLOAK_DB_PASSWORD: ${KEYCLOAK_DB_PASSWORD:?.env dosyasında KEYCLOAK_DB_PASSWORD yok}
       LITELLM_DB_PASSWORD: ${LITELLM_DB_PASSWORD:?.env dosyasında LITELLM_DB_PASSWORD yok}
+      # Servislerin az yetkili ikinci kullanıcıları (02-app-roles.sh, ör. chat_app).
+      ACCOUNT_APP_DB_PASSWORD: ${ACCOUNT_APP_DB_PASSWORD:?.env dosyasında ACCOUNT_APP_DB_PASSWORD yok}
+      CHAT_APP_DB_PASSWORD: ${CHAT_APP_DB_PASSWORD:?.env dosyasında CHAT_APP_DB_PASSWORD yok}
+      MODEL_APP_DB_PASSWORD: ${MODEL_APP_DB_PASSWORD:?.env dosyasında MODEL_APP_DB_PASSWORD yok}
+      BILLING_APP_DB_PASSWORD: ${BILLING_APP_DB_PASSWORD:?.env dosyasında BILLING_APP_DB_PASSWORD yok}
+      USAGE_APP_DB_PASSWORD: ${USAGE_APP_DB_PASSWORD:?.env dosyasında USAGE_APP_DB_PASSWORD yok}
+      MEDIA_JOBS_APP_DB_PASSWORD: ${MEDIA_JOBS_APP_DB_PASSWORD:?.env dosyasında MEDIA_JOBS_APP_DB_PASSWORD yok}
     # Yalnızca bu bilgisayardan erişilebilir, ağdaki başka cihazlardan erişilemez.
     ports:
       - "127.0.0.1:5432:5432"
@@ -224,7 +231,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
-      ACCOUNT_DATABASE_URL: postgresql+psycopg://account:${ACCOUNT_DB_PASSWORD}@postgres:5432/account
+      ACCOUNT_DATABASE_URL: postgresql+psycopg://account_app:${ACCOUNT_APP_DB_PASSWORD}@postgres:5432/account
       # Anahtarlar Docker içinden alınır, token'daki iss ise KC_HOSTNAME ile aynıdır.
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
@@ -232,14 +239,10 @@ services:
       # Sorulan onaylar ve metinlerin güncel sürümü (ADR 0013). Sır değil, bu yüzden burada duruyor.
       REQUIRED_CONSENTS: &required-consents terms:v1,privacy_notice:v1
       OPTIONAL_CONSENTS: product_improvement:v1,marketing:v1
-      # Üye olmadan ücretsiz mesaj (ADR 0014). Sayılar bir günlük ücretsiz mesaj sınırıdır.
-      GUEST_CHAT_ENABLED: ${GUEST_CHAT_ENABLED:-false}
+      # Üye olmadan ücretsiz mesajın sırları (ADR 0014). Ayarları veritabanında.
       TRIAL_SIGNING_KEYS: ${TRIAL_SIGNING_KEYS:?.env dosyasında TRIAL_SIGNING_KEYS yok}
       TRIAL_HASH_KEY: ${TRIAL_HASH_KEY:?.env dosyasında TRIAL_HASH_KEY yok}
       TURNSTILE_SECRET_KEY: ${TURNSTILE_SECRET_KEY:?.env dosyasında TURNSTILE_SECRET_KEY yok}
-      TRIAL_MESSAGES_PER_DEVICE: ${TRIAL_MESSAGES_PER_DEVICE:-1}
-      TRIAL_MESSAGES_PER_IP: ${TRIAL_MESSAGES_PER_IP:-10}
-      TRIAL_DAILY_CAP: ${TRIAL_DAILY_CAP:-200}
     restart: unless-stopped
 
   # account'un arka plan süreci. Giden kutusundaki olayları RabbitMQ'ya taşır, silinen hesabın
@@ -260,7 +263,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
-      ACCOUNT_DATABASE_URL: postgresql+psycopg://account:${ACCOUNT_DB_PASSWORD}@postgres:5432/account
+      ACCOUNT_DATABASE_URL: postgresql+psycopg://account_app:${ACCOUNT_APP_DB_PASSWORD}@postgres:5432/account
       RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=account-worker
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ACCOUNT_CLIENT_SECRET: ${KEYCLOAK_ACCOUNT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_ACCOUNT_CLIENT_SECRET yok}
@@ -298,7 +301,7 @@ services:
         condition: service_completed_successfully
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
-      MODEL_DATABASE_URL: postgresql+psycopg://model:${MODEL_DB_PASSWORD}@postgres:5432/model
+      MODEL_DATABASE_URL: postgresql+psycopg://model_app:${MODEL_APP_DB_PASSWORD}@postgres:5432/model
     healthcheck:
       disable: true
     restart: "no"
@@ -318,7 +321,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
-      MODEL_DATABASE_URL: postgresql+psycopg://model:${MODEL_DB_PASSWORD}@postgres:5432/model
+      MODEL_DATABASE_URL: postgresql+psycopg://model_app:${MODEL_APP_DB_PASSWORD}@postgres:5432/model
       # Anahtarlar Docker içinden alınır, token'daki iss ise KC_HOSTNAME ile aynıdır.
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
@@ -352,7 +355,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
-      MODEL_DATABASE_URL: postgresql+psycopg://model:${MODEL_DB_PASSWORD}@postgres:5432/model
+      MODEL_DATABASE_URL: postgresql+psycopg://model_app:${MODEL_APP_DB_PASSWORD}@postgres:5432/model
       MODEL_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
       RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=model-worker
       LITELLM_URL: http://litellm:4000
@@ -394,11 +397,22 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
-      USAGE_DATABASE_URL: postgresql+psycopg://usage:${USAGE_DB_PASSWORD}@postgres:5432/usage
+      USAGE_DATABASE_URL: postgresql+psycopg://usage_app:${USAGE_APP_DB_PASSWORD}@postgres:5432/usage
       # Yöneticinin token'ını doğrulamak için. Anahtarlar Docker içinden alınır, token'daki iss
       # ise KC_HOSTNAME ile aynıdır.
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
+      # Panelin Sistem sağlığı sayfası için durumlarını sorduğu parçalar (ADR 0023). RabbitMQ'nun
+      # ölçüm portu ve Keycloak'ın sağlık portu parola istemez, ikisi de bilgisayara açık değildir.
+      ACCOUNT_URL: http://account:8000
+      CHAT_URL: http://chat:8000
+      MODEL_URL: http://model:8000
+      BILLING_URL: http://billing:8000
+      USAGE_URL: http://usage:8000
+      MEDIA_JOBS_URL: http://media-jobs:8000
+      LITELLM_URL: http://litellm:4000
+      RABBITMQ_METRICS_URL: http://rabbitmq:15692
+      KEYCLOAK_HEALTH_URL: http://keycloak:9000
     restart: unless-stopped
 
   # usage'ın arka plan süreci. usage.events kuyruğunu dinler, biten her cevabın token sayısını
@@ -417,7 +431,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
-      USAGE_DATABASE_URL: postgresql+psycopg://usage:${USAGE_DB_PASSWORD}@postgres:5432/usage
+      USAGE_DATABASE_URL: postgresql+psycopg://usage_app:${USAGE_APP_DB_PASSWORD}@postgres:5432/usage
       RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=usage-worker
     # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
     healthcheck:
@@ -453,7 +467,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
-      BILLING_DATABASE_URL: postgresql+psycopg://billing:${BILLING_DB_PASSWORD}@postgres:5432/billing
+      BILLING_DATABASE_URL: postgresql+psycopg://billing_app:${BILLING_APP_DB_PASSWORD}@postgres:5432/billing
       # Anahtarlar Docker içinden alınır, token'daki iss ise KC_HOSTNAME ile aynıdır.
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
@@ -475,7 +489,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
-      BILLING_DATABASE_URL: postgresql+psycopg://billing:${BILLING_DB_PASSWORD}@postgres:5432/billing
+      BILLING_DATABASE_URL: postgresql+psycopg://billing_app:${BILLING_APP_DB_PASSWORD}@postgres:5432/billing
       RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=billing-worker
     # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
     healthcheck:
@@ -517,7 +531,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
-      MEDIA_JOBS_DATABASE_URL: postgresql+psycopg://media_jobs:${MEDIA_JOBS_DB_PASSWORD}@postgres:5432/media_jobs
+      MEDIA_JOBS_DATABASE_URL: postgresql+psycopg://media_jobs_app:${MEDIA_JOBS_APP_DB_PASSWORD}@postgres:5432/media_jobs
       # Anahtarlar Docker içinden alınır, token'daki iss ise KC_HOSTNAME ile aynıdır.
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
@@ -566,7 +580,7 @@ services:
     environment:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
-      MEDIA_JOBS_DATABASE_URL: postgresql+psycopg://media_jobs:${MEDIA_JOBS_DB_PASSWORD}@postgres:5432/media_jobs
+      MEDIA_JOBS_DATABASE_URL: postgresql+psycopg://media_jobs_app:${MEDIA_JOBS_APP_DB_PASSWORD}@postgres:5432/media_jobs
       RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=media-jobs-worker
       # Süpürülen işin rezervi billing'den media-jobs'un servis token'ıyla iptal edilir.
       KEYCLOAK_URL: http://keycloak:8080
@@ -616,7 +630,7 @@ services:
       # İzler otel-lgtm'e gider (obs profili). obs kapalıysa chat izleri gönderemez ve
       # log'a bununla ilgili uyarı yazar, ama çalışmaya devam eder.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
-      CHAT_DATABASE_URL: postgresql+psycopg://chat:${CHAT_DB_PASSWORD}@postgres:5432/chat
+      CHAT_DATABASE_URL: postgresql+psycopg://chat_app:${CHAT_APP_DB_PASSWORD}@postgres:5432/chat
       # Mesajların ana anahtarı (ADR 0009). Yalnızca API'ye verilir, worker ve migration görmez.
       CHAT_MASTER_KEYS: ${CHAT_MASTER_KEYS:?.env dosyasında CHAT_MASTER_KEYS yok}
       # Anahtarlar Docker içinden alınır, token'daki iss ise KC_HOSTNAME ile aynıdır.
@@ -663,7 +677,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
       # Parolalar token_urlsafe ile üretildiği için adrese olduğu gibi yazılabilir.
-      CHAT_DATABASE_URL: postgresql+psycopg://chat:${CHAT_DB_PASSWORD:?.env dosyasında CHAT_DB_PASSWORD yok}@postgres:5432/chat
+      CHAT_DATABASE_URL: postgresql+psycopg://chat_app:${CHAT_APP_DB_PASSWORD}@postgres:5432/chat
       # ?name= bağlantının adıdır. RabbitMQ yönetim ekranında ve smoke_check.py'de bu adla görünür.
       RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=chat-worker
       # Bekçi görev, kapattığı cevabın harcamasını model'e chat'in servis token'ıyla sorar.

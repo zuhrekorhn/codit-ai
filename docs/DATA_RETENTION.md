@@ -14,6 +14,7 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Hesabını silen kullanıcının sohbetleri, mesajları, özetleri, beğenileri, şikâyetleri ve görsellerin dosya kimlikleri | 10 dakika sonra kalıcı silinir | Danışman teyidi gerekmiyor, sınırdan çok kısa | `DELETED_ACCOUNT_KEPT_FOR`, `services/chat/chat_service/domain/deleted_account.py` |
 | Hesabını silen kullanıcının Keycloak kaydı ve adı | 25 gün sonra kalıcı silinir | Danışman teyidi bekliyor | `IDENTITY_KEPT_FOR`, `services/account/account_service/domain/deletion.py`. Silme ekranındaki "25 gün" yazısı, `apps/web/app/hesap/sil/delete-account.tsx` |
 | E-postasını doğrulamayan kişinin Keycloak'taki adı ve e-postası | Üye olduktan 7 gün sonra kalıcı silinir | Kesin, teknik karar | `UNVERIFIED_SIGNUP_KEPT_FOR`, `services/account/account_service/domain/deletion.py` |
+| Üyeliğe kabul edilmeyen kişinin Keycloak'taki adı ve e-postası, `account`'taki kimliği (`tbl_rejected_signups`) | Son denemesinden 7 gün sonra kalıcı silinir | Kesin, teknik karar | `REJECTED_SIGNUP_KEPT_FOR`, `services/account/account_service/domain/deletion.py` |
 | Onay geçmişi ve silme kaydı | Hesap silindikten 3 yıl sonra silinir | Danışman teyidi bekliyor | `DELETED_ACCOUNTS_KEPT_FOR`, `libs/platform/codit_platform/deleted_accounts.py`. Silme ekranındaki "3 yıl" yazısı, üst satırdaki dosyada |
 | Silinmiş hesapların listesi (`tbl_deleted_accounts`) | 3 yıl. `billing`'de kredi hareketleri durduğu sürece kalır | Danışman teyidi bekliyor | Üst satırdaki sabitle aynı |
 | Kullanıcının sildiği sohbetin görselleri (mesaja bağlanamamış görsel de dahil) | Sohbet kalıcı silinince `conversation.purged` olayı gelir ve anahtarları o anda silinir, açılamazlar. Depodaki dosya ve kayıt en geç 10 dakika sonra gider. Kullanıcının silmesinden sayınca sohbetin süresi ve en geç 2 saat | Danışman teyidi bekliyor, sohbetin satırına bağlı | `FILE_CLEANUP_EVERY`, `services/media-jobs/media_jobs_service/application/file_cleanup.py`. Sohbetin süresi yukarıdaki `DELETED_KEPT_FOR` |
@@ -45,7 +46,7 @@ Bu süreler hukuki teyit almadı (karar 2026-12-14). KVKK danışmanının ve mu
 | Modellerin günlük düşünme toplamı (`tbl_thinking_daily`, mesaj ve kullanıcı bilgisi yok) | Silinmez. Bir model ve ayar için yılda en çok 365 satır oluşur | Kesin, teknik karar | `services/model/SCHEMA.md` |
 | İşlenmiş olay kaydı | 90 gün | Kesin, teknik karar | `PROCESSED_EVENTS_KEPT_FOR`, `libs/platform/codit_platform/cleanup.py` |
 | Denetim konularının ayarı (`tbl_moderation_topics`, `tbl_moderation_thresholds`; ayarı değiştiren yöneticinin kimliği) | Silinmez, admin denetim kaydıyla aynı kural (ADR 0008). Satırları veritabanı da sildirmiyor, kullanıcı verisi yok | Denetim kaydının süresiyle birlikte karar verilecek | `services/model/SCHEMA.md` |
-| Engellenen istekler (`tbl_moderation_blocks`; kanal, konu, kademe, puan, sağlayıcı sürümü, zaman) | Kişi, çalışma alanı ve mesajın metni yazılmıyor, satır kimseye bağlanamıyor. Bu yüzden hesap silmeden etkilenmiyor | Süreye henüz karar vermedim, panel ekranını yazarken karar vereceğim (#368) | `services/model/SCHEMA.md` |
+| Engellenen istekler (`tbl_moderation_blocks`; kanal, konu, kademe, puan, eşik, sağlayıcı sürümü, zaman) | Kişi, çalışma alanı ve mesajın metni yazılmıyor, satır tek başına kimlik taşımıyor. Bu yüzden hesap silmeden etkilenmiyor | Süre avukatın cevabını bekliyor (#19), cevap gelene kadar silinmiyor | `services/model/SCHEMA.md` |
 
 Yedekler ve admin denetim kaydı bu tabloda yok. Her birine kendi fazında karar vereceğim.
 
@@ -99,7 +100,7 @@ Kaynaklar (14 Aralık 2026'da baktım): [ChatGPT hesap silme](https://help.opena
 
 ### Panelden indirilen rapor
 
-Panelin Analitik sayfasından inen kullanıcı raporunda üyelerin adı var. Dosya yöneticinin bilgisayarında durduğu için hesap silinince ben onu silemem. Sayfa bunu indirme düğmesinin yanında söylüyor. Kimin rapor indirdiği kaydedilmiyor. İkinci bir yönetici eklenmeden ya da dışarıdan kullanıcı alınmadan önce bunu kaydetmeye karar vereceğim.
+Panelin Analitik sayfasından inen kullanıcı raporunda üyelerin adı var. Dosya yöneticinin bilgisayarında durduğu için hesap silinince ben onu silemem. Sayfa bunu indirme düğmesinin yanında söylüyor. Raporu kimin, ne zaman ve hangi tarih aralığıyla indirdiği `account`'un işlem geçmişine yazılıyor (#1080). Kayıt yazılamazsa dosya inmiyor. Kayıtta üyelerin adı yok.
 
 ### Doğrulayıp siteye hiç girmeyen kişi
 

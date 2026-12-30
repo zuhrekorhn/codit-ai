@@ -73,14 +73,19 @@ def test_roles_yalnizca_kullanici_tokeninda_bulunur() -> None:
 
 
 @pytest.mark.parametrize(("client_id", "secret"), ADMIN_CLIENTS.items())
-def test_yonetim_istemcisi_yalnizca_kullanicilari_yonetir(client_id: str, secret: str) -> None:
+def test_yonetim_istemcisinin_yetkileri_sinirli(client_id: str, secret: str) -> None:
     realm = _realm()
     client = _client(client_id)
     (account,) = [u for u in realm["users"] if u.get("serviceAccountClientId") == client_id]
 
     assert client["secret"] == f"${{{secret}}}"
     assert client["fullScopeAllowed"] is False
-    assert account["clientRoles"] == {"realm-management": ["manage-users"]}
+    # view-realm yalnızca okur, yöneticileri listelemek için gerekir (ADR 0012).
+    roles = ["manage-users", "view-realm"]
+    assert account["clientRoles"] == {"realm-management": roles}
+    assert realm["clientScopeMappings"] == {
+        "realm-management": [{"client": client_id, "roles": roles}]
+    }
     assert "realmRoles" not in account
     # Hedefi codit-api değil, bu yüzden token'ı bizim servislerde geçmez.
     assert _claims(client_id) == set()

@@ -60,6 +60,9 @@ class InMemoryIdentities:
             raise IdentityProviderUnavailableError
         self.closed.append(subject)
 
+    async def remove_admin_role(self, subject: str) -> None:
+        """Buradaki hesapların hiçbiri yönetici değil."""
+
     async def erase(self, subject: str) -> None:
         if subject in self.broken:
             raise IdentityProviderUnavailableError

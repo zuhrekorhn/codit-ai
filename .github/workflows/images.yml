@@ -71,8 +71,6 @@ jobs:
             -e KEYCLOAK_ISSUER=http://127.0.0.1:1/realms/codit \
             -e KEYCLOAK_WEB_CLIENT_SECRET=yok \
             -e KEYCLOAK_PANEL_CLIENT_SECRET=yok \
-            -e GUEST_CHAT_ENABLED=true \
-            -e TURNSTILE_SITE_KEY=yok \
             codit-${{ matrix.service }}:ci
           trap 'docker logs app' ERR
           curl -fsS --retry 20 --retry-delay 1 --retry-all-errors $url/health
@@ -126,6 +124,10 @@ jobs:
             -e ACCOUNT_URL=http://127.0.0.1:1 \
             -e BILLING_URL=http://127.0.0.1:1 \
             -e MEDIA_JOBS_URL=http://127.0.0.1:1 \
+            -e CHAT_URL=http://127.0.0.1:1 \
+            -e USAGE_URL=http://127.0.0.1:1 \
+            -e RABBITMQ_METRICS_URL=http://127.0.0.1:1 \
+            -e KEYCLOAK_HEALTH_URL=http://127.0.0.1:1 \
             codit-${{ matrix.service }}:ci
           for i in $(seq 1 20); do
             curl -fsS http://127.0.0.1:8000/health && exit 0

@@ -54,7 +54,8 @@ class TrialSessionOwner(BaseModel):
 
 # Senaryonun hataları ve sözleşmedeki karşılıkları.
 _PROBLEMS: dict[type[Exception], tuple[int, str]] = {
-    TrialClosedError: (503, "service_unavailable"),
+    # 503 değil: chat onu arıza sayar, yeniden dener ve account'a giden bütün çağrıları durdurur.
+    TrialClosedError: (403, "trial_closed"),
     TrialSessionNotFoundError: (404, "not_found"),
     TrialSessionClaimedError: (409, "trial_session_claimed"),
     MessageIdConflictError: (409, "message_id_conflict"),
@@ -101,7 +102,7 @@ def trials_router(
                 answer=body.turnstile_token, ip=visitor_ip(request), device_id=body.device_id
             )
         except TrialClosedError:
-            raise ProblemError(503, "service_unavailable") from None
+            raise ProblemError(*_PROBLEMS[TrialClosedError]) from None
         except BotCheckFailedError:
             raise ProblemError(403, "turnstile_failed") from None
         return TrialSessionBody(

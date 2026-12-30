@@ -34,12 +34,28 @@ test("giriş başarısız olunca söylenir, kendiliğinden yeniden denenmez", as
   expect(screen.queryByRole("button", { name: "Çıkış yap" })).toBeNull();
 });
 
+test("üye olamayan kişi parola sayfasına geri yollanmaz, yetkisi olmadığını okur", async () => {
+  await open("anonymous", { giris: "izin-yok" });
+
+  expect(screen.getByRole("alert").textContent).toBe("Bu hesabın yönetim paneline yetkisi yok.");
+  expect(screen.getByRole("link", { name: "Giriş yap" })).toBeDefined();
+});
+
 test("yetkisi olmayan kullanıcıya söylenir, çıkış yapabilir", async () => {
   await open("forbidden");
 
   expect(screen.getByRole("alert").textContent).toBe("Bu hesabın yönetim paneline yetkisi yok.");
   expect(screen.getByText(/siteden de çıkmış olursun/)).toBeDefined();
   expect(screen.getByRole("button", { name: "Çıkış yap" })).toBeDefined();
+});
+
+test("telefon kodunu girmemiş admin yeniden giriş yapar", async () => {
+  await open("code-missing");
+
+  expect(screen.getByRole("alert").textContent).toMatch(/telefonundaki kodla/);
+  expect(screen.getByRole("link", { name: "Yeniden giriş yap" }).getAttribute("href")).toBe(
+    "/auth/login",
+  );
 });
 
 test("profili açılamayan admin yeniden deneyebilir", async () => {

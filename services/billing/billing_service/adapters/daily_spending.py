@@ -6,8 +6,9 @@ Bütün istekler günün aynı satırını bekler. Bu yüzden sayaç her transac
 import logging
 import uuid
 from datetime import date, datetime
+from typing import Any
 
-from sqlalchemy import Column, ColumnElement, func, literal, or_, select, update
+from sqlalchemy import Column, ColumnElement, Row, func, literal, or_, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection
 
@@ -23,18 +24,37 @@ from billing_service.domain.daily_spending import (
 logger = logging.getLogger(__name__)
 
 
-async def read_limits(connection: AsyncConnection, *, for_update: bool = False) -> SpendingLimits:
-    query = select(spending_limits)
-    if for_update:
-        query = query.with_for_update()
-    row = (await connection.execute(query)).one()
-    return SpendingLimits(row.total_limit_cost, row.free_limit_cost, row.free_workspace_limit_cost)
+async def read_limits(connection: AsyncConnection) -> SpendingLimits:
+    return limits_of((await connection.execute(select(spending_limits))).one())
 
 
-async def free_usage(
+def limits_of(row: Row[Any]) -> SpendingLimits:
+    return SpendingLimits(
+        row.total_limit_cost,
+        row.free_limit_cost,
+        row.free_workspace_limit_cost,
+        row.max_open_answers,
+        row.workspace_share_percent,
+    )
+
+
+async def count_open(connection: AsyncConnection, workspace_id: uuid.UUID, moment: datetime) -> int:
+    """Çalışma alanında şu an süren iş. Alanın kilidi alınmış olmalıdır.
+
+    Güne bakılmaz, gece yarısından önce başlayan cevap da sürüyor olabilir. Sonucu gelmeden süresi
+    dolan iş sayılmaz.
+    """
+    job = spendings.c
+    query = select(func.count()).where(
+        job.workspace_id == workspace_id, job.status == "open", job.expires_at > moment
+    )
+    return (await connection.execute(query)).scalar_one()
+
+
+async def workspace_usage(
     connection: AsyncConnection, workspace_id: uuid.UUID, day: date, moment: datetime
-) -> Usage:
-    """Çalışma alanının o gün ücretsiz kullandığı. Alanın kilidi alınmış olmalıdır.
+) -> tuple[Usage, Usage]:
+    """Çalışma alanının o günkü bütün kullanımı ve ücretsiz kısmı. Alanın kilidi alınmış olmalıdır.
 
     Tahminler harcama sayılmaz. Sonucu gelmeden süresi dolan iş de sayılmaz. Yoksa tek bir arıza
     üyeyi gün sonuna kadar durdurabilirdi.
@@ -44,10 +64,12 @@ async def free_usage(
     query = select(
         func.coalesce(func.sum(job.reported_cost), 0),
         func.coalesce(func.sum(job.estimated_cost).filter(is_held), 0),
-    ).where(job.workspace_id == workspace_id, job.day == day, job.is_free)
-    spent, reserved = (await connection.execute(query)).one()
+        func.coalesce(func.sum(job.reported_cost).filter(job.is_free), 0),
+        func.coalesce(func.sum(job.estimated_cost).filter(is_held & job.is_free), 0),
+    ).where(job.workspace_id == workspace_id, job.day == day)
     # SUM bigint sütunda numeric döner.
-    return Usage(int(spent), int(reserved))
+    spent, reserved, free_spent, free_reserved = map(int, (await connection.execute(query)).one())
+    return Usage(spent, reserved), Usage(free_spent, free_reserved)
 
 
 async def hold(

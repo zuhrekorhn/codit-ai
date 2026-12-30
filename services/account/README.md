@@ -8,9 +8,15 @@ Durum: `POST /v1/me` ve `GET /v1/me` çalışıyor (#102). İlk girişte profil 
 
 `/v1/admin/users` uçları paneldeki üye listesini veriyor (#497). Yalnızca yönetici okuyabiliyor. Listede kimliği silinmiş hesaplar yok. O hesaplar kimlikleriyle sorulunca "Silinmiş kullanıcı" adıyla dönüyor, çünkü kredi kayıtları duruyor ve panel onların sahibini göstermeli.
 
-Üyenin e-postasını her istekte Keycloak'tan okuyorum, kopyasını tutmuyorum (#498). Sayfadaki bütün üyeler tek istekte geliyor. Arama ada, e-postaya, kullanıcı kimliğine ve çalışma alanı kimliğine bakıyor. Adlar veritabanında aranıyor ve `İ`, `I`, `ı`, `i` aynı harf sayılıyor. Keycloak 2,5 saniyede cevap vermezse liste e-postasız dönüyor ve arama yalnızca ada bakıyor. Hesabını silen kişinin e-postası gösterilmiyor. `GET /v1/admin/account/workspaces` çalışma alanlarının sahiplerini veriyor (#499). Panel kredi işlemlerinin yanına üyenin adını bununla yazacak. Misafir sınırlarını `GET /v1/admin/account/trial-settings` veriyor (#514). Panel onları yalnızca gösteriyor, değiştirmek için servisin ayarı değişiyor.
+Üyenin e-postasını her istekte Keycloak'tan okuyorum, kopyasını tutmuyorum (#498). Sayfadaki bütün üyeler tek istekte geliyor. Arama ada, e-postaya, kullanıcı kimliğine ve çalışma alanı kimliğine bakıyor. Adlar veritabanında aranıyor ve `İ`, `I`, `ı`, `i` aynı harf sayılıyor. Keycloak 2,5 saniyede cevap vermezse liste e-postasız dönüyor ve arama yalnızca ada bakıyor. Hesabını silen kişinin e-postası gösterilmiyor. `GET /v1/admin/account/workspaces` çalışma alanlarının sahiplerini veriyor (#499). Panel kredi işlemlerinin yanına üyenin adını bununla yazacak. Misafirin yazma ayarı ve günlük sınırları `tbl_trial_settings` tablosunda duruyor, `GET` ve `PUT /v1/admin/account/trial-settings` onları okuyup değiştiriyor (#1034). Üyeliğin kime açık olduğu `tbl_signup_settings` tablosunda. `POST /v1/me` yeni bir profil açmadan önce bu kurala bakıyor, kişi üye olamıyorsa `403 signup_not_allowed` dönüyor (#1037).
 
-`PUT /v1/admin/users/{user_id}/block` üyeyi engelliyor, `DELETE` engelini kaldırıyor (#974). Engellenen üye giriş yapamıyor ve açık oturumları kapanıyor, verileri ve kredisi yerinde kalıyor. Keycloak o an cevap vermezse engel kayıtlı kalıyor ve `account-worker` onu sonra işliyor. Kim, kimi, ne zaman ve hangi nedenle engelledi `GET /v1/admin/account/audit-logs` ucunda görünüyor.
+`GET /v1/admin/account/admins` panelin yöneticilerini listeliyor (#1073). Rol yalnızca Keycloak'ta durduğu için liste her istekte oradan okunuyor, bunun için `account-service` istemcisinin `view-realm` yetkisi var. Keycloak cevap vermezse eksik bir liste yerine `503` dönüyor.
+
+`POST /v1/admin/account/admins` bir üyeyi e-postasıyla yönetici yapıyor (#1076). Kişi siteye girmiş, e-postasını doğrulamış ve engelsiz olmalı. Rol verilmeden önce parolasını siliyor, oturumlarını kapatıyor ve telefonlarını siliyorum, sıranın nedeni ADR 0012'de. Zaten yönetici olan kişide hiçbir şey değişmiyor. `POST /v1/admin/account/admins/{user_id}/phone-reset` telefonunu kaybeden yöneticide aynı üç adımı yapıyor, kişi yönetici kalıyor.
+
+`DELETE /v1/admin/account/admins/{user_id}` bir yöneticinin yetkisini kaldırıyor ve oturumlarını kapatıyor, site üyeliği sürüyor (#1075). Kimse kendi yetkisini kaldıramıyor. Aynı anda yalnızca bir yönetici işlemi yürüyor, ikincisi beklemeden `409 admin_change_in_progress` alıyor. İşlem geçmişine Keycloak'a yazmadan önce kaydediyorum (ADR 0008). Keycloak hata verirse sonucu yeniden okuyorum. Yetki alınamadıysa ya da sonuç okunamadıysa ikinci bir satır (`user.admin_change_failed`) bunu söylüyor.
+
+`PUT /v1/admin/users/{user_id}/block` üyeyi engelliyor, `DELETE` engelini kaldırıyor (#974). Engellenen üye giriş yapamıyor ve açık oturumları kapanıyor, verileri ve kredisi yerinde kalıyor. Keycloak o an cevap vermezse engel kayıtlı kalıyor ve `account-worker` onu sonra işliyor. Yönetici engellenemiyor, önce yetkisinin kaldırılması gerekiyor. İsteği yapanın hâlâ yönetici olduğuna da token'dan değil Keycloak'tan bakıyorum (#1074). Keycloak cevap vermezse ikisine de bakamıyorum ve engel yine kaydediliyor. Kim, kimi, ne zaman ve hangi nedenle engelledi `GET /v1/admin/account/audit-logs` ucunda görünüyor.
 
 ## Sorumluluk
 Profil, çalışma alanları ve üyelikleri, KVKK onay kayıtları, ücretsiz deneme hakkı, anonim sohbetin kayıt sonrası hesaba bağlanması.
@@ -53,21 +59,19 @@ Servisi `docker compose` ile açınca bu komutu elle çalıştırmam gerekmez. C
 
 ## Üye olmadan ücretsiz mesaj
 
-Ziyaretçi `POST /v1/trial-sessions` ile bir deneme oturumu açar ve imzalı bir misafir token'ı alır. Kararların gerekçesi [ADR 0014](../../docs/adr/0014-misafir-denemesi.md)'te.
+Ziyaretçi `POST /v1/trial-sessions` ile bir deneme oturumu açar ve imzalı bir misafir token'ı alır. Kararların gerekçesi [ADR 0014](../../docs/adr/0014-misafir-denemesi.md)'te. Denemenin açık olup olmadığı ve günlük sınırlar veritabanında duruyor, yönetici ucundan değişiyor. Yeni bir veritabanında deneme kapalı başlıyor. Aşağıdakiler sır olduğu için ortam değişkeninde kalıyor.
 
 | Ayar | Ne işe yarar |
 | --- | --- |
-| `GUEST_CHAT_ENABLED` | `true` olursa deneme açılır. Varsayılanı kapalıdır, saldırı olursa da buradan kapatırım. |
 | `TRIAL_SIGNING_KEYS` | Misafir token'ını imzalayan anahtar. Değiştirirken yenisini başa yazarım, eskisini 7 gün sonda bırakırım. Yoksa açık misafir sohbetleri okunamaz. |
 | `TRIAL_HASH_KEY` | IP'yi ve cihaz kimliğini hash'leyen anahtar. Değişirse o günkü sayaçlar sıfırlanır. |
 | `TURNSTILE_SECRET_KEY` | Cloudflare'in bot kontrolünün gizli anahtarı. `.env.example`'daki test anahtarı herkesi geçirir. |
-| `TRIAL_MESSAGES_PER_DEVICE`, `TRIAL_MESSAGES_PER_IP`, `TRIAL_DAILY_CAP` | Bir günde bir tarayıcının, bir IP'nin ve bütün ziyaretçilerin atabileceği ücretsiz mesaj |
 
 Cloudflare'e ulaşılamazsa ya da anahtarımız yanlışsa uç `503` döner. Bu durumda ziyaretçiyi bot saymıyorum.
 
 ## Worker
 
-account'un bir de arka plan süreci var: `account-worker`. Altı iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor. Silinmiş ama girişi kapatılamamış hesapları dakikada bir Keycloak'ta yeniden kapatmayı deniyor. Keycloak'a işlenememiş üye engellerini de aynı sıklıkta deniyor. Silineli 25 gün olan hesabın Keycloak'taki kaydını siliyor ve buradaki adın yerine kişiyi göstermeyen bir değer yazıyor. Kayıt formunu doldurup e-postasını 7 gün içinde doğrulamayan kişinin Keycloak kaydını siliyor (#993). Son olarak silineli 3 yıl olan hesabın bütün satırlarını ve gönderileli 7 gün olan olayları siliyor. Son üç iş saatte bir çalışıyor. Süreler [docs/DATA_RETENTION.md](../../docs/DATA_RETENTION.md) dosyasında. Gönderilmemiş olay ne kadar eski olursa olsun silinmez. Kod `account_service/worker.py` dosyasında, ayarları `config.py` içindeki `AccountWorkerSettings` sınıfında. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde.
+account'un bir de arka plan süreci var: `account-worker`. Yedi iş yapıyor. Giden kutusundaki (`tbl_outbox`) olayları RabbitMQ'ya taşıyor. Silinmiş ama girişi kapatılamamış hesapları dakikada bir Keycloak'ta yeniden kapatmayı deniyor, kişi yöneticiyse yetkisini de alıyor. Keycloak'a işlenememiş üye engellerini de aynı sıklıkta deniyor. Silineli 25 gün olan hesabın Keycloak'taki kaydını siliyor ve buradaki adın yerine kişiyi göstermeyen bir değer yazıyor. Kayıt formunu doldurup e-postasını 7 gün içinde doğrulamayan kişinin Keycloak kaydını siliyor (#993). Üyeliğe kabul edilmeyen kişinin Keycloak kaydını da son denemesinden 7 gün sonra siliyor (#1039). Son olarak silineli 3 yıl olan hesabın bütün satırlarını ve gönderileli 7 gün olan olayları siliyor. Son dört iş saatte bir çalışıyor. Süreler [docs/DATA_RETENTION.md](../../docs/DATA_RETENTION.md) dosyasında. Gönderilmemiş olay ne kadar eski olursa olsun silinmez. Kod `account_service/worker.py` dosyasında, ayarları `config.py` içindeki `AccountWorkerSettings` sınıfında. Relay'in nasıl çalıştığı [libs/platform/README.md](../../libs/platform/README.md) dosyasının "Outbox relay" bölümünde.
 
 Worker'ın `ACCOUNT_DATABASE_URL`, `RABBITMQ_URL`, `KEYCLOAK_URL` ve `KEYCLOAK_ACCOUNT_CLIENT_SECRET` ayarlarına ihtiyacı var. Docker'da API'yle aynı imajı kullanır, yalnızca komutu farklıdır. Yerelde şu komutla açılır:
 

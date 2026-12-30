@@ -13,8 +13,10 @@ from codit_platform.auth import User, current_user
 from cryptography.hazmat.primitives.asymmetric import ec
 from httpx2 import ASGITransport, AsyncClient, Response
 from jwt.algorithms import ECAlgorithm
+from sqlalchemy import update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from chat_service.adapters.tables import guest_settings
 from chat_service.config import ChatApiSettings
 from chat_service.main import create_app
 
@@ -203,6 +205,7 @@ async def test_baska_misafirin_sohbeti_gorunmez(client: AsyncClient) -> None:
     ("consumed", "expected"),
     [
         ((429, {"code": "trial_exhausted"}), (429, "trial_exhausted")),
+        ((403, {"code": "trial_closed"}), (403, "trial_closed")),
         ((409, {"code": "trial_session_claimed"}), (401, "trial_session_claimed")),
         ((404, {"code": "not_found"}), (401, "unauthenticated")),
         ((503, {"code": "service_unavailable"}), (503, "service_unavailable")),
@@ -220,6 +223,24 @@ async def test_hak_verilmezse_mesaj_kaydedilmez(
 
     assert _code(response) == expected
     assert (await client.get(CONVERSATIONS)).json() == {"items": []}
+
+
+async def test_uzun_mesaj_yoneticinin_koydugu_sinirla_reddedilir(
+    client: AsyncClient, upstream: Upstream, engine: AsyncEngine
+) -> None:
+    async def ask(characters: int) -> Response:
+        content = {"content": [{"type": "text", "text": "a" * characters}]}
+        return await client.post(CONVERSATIONS, json=content, headers=_key())
+
+    refused = await ask(4_001)
+    assert _code(refused) == (422, "validation_failed")
+    assert refused.json()["errors"] == [{"field": "content", "code": "too_long", "limit": 4_000}]
+    assert upstream.estimates == []
+
+    async with engine.begin() as connection:
+        await connection.execute(update(guest_settings).values(max_characters=500))
+    assert (await ask(501)).json()["errors"][0]["limit"] == 500
+    assert (await ask(500)).status_code == 200
 
 
 async def test_hata_veren_cevap_yeniden_istenir(client: AsyncClient, upstream: Upstream) -> None:

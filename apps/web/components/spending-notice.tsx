@@ -107,6 +107,29 @@ function explain(
         text: `Sitenin herkese açık günlük sınırına ulaşıldı. ${tomorrow}`,
         canSaveCredit: !isGuest,
       };
+    case "too_many_open_answers":
+      return {
+        title: "Aynı anda çok fazla cevap hazırlanıyor.",
+        text: "Süren cevaplardan biri bitince yeniden dene. Birini durdurursan da yer açılır.",
+      };
+    case "workspace_share_reached":
+      return {
+        title: "Bugünkü kullanım payın doldu.",
+        text: tomorrow,
+        canSaveCredit: true,
+      };
+    case "answer_over_workspace_share":
+      return hasHistory
+        ? {
+            title: "Bu sohbet günlük payın için fazla uzun.",
+            text: "Yeni sohbette yaz ya da mesajını kısalt.",
+            canSaveCredit: true,
+          }
+        : {
+            title: "Bu istek günlük payın için fazla büyük.",
+            text: "Mesajını kısaltıp yeniden dene.",
+            canSaveCredit: true,
+          };
     case "spending_capacity_busy":
       return {
         title: "Şu an yoğunluk var.",

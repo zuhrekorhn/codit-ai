@@ -6,6 +6,10 @@ from typing import Protocol
 from chat_service.domain.owner import Guest
 
 
+class TrialClosedError(Exception):
+    """Üye olmadan yazmak kapatılmış."""
+
+
 class TrialExhaustedError(Exception):
     """Misafirin bugünlük ücretsiz hakkı kalmadı."""
 

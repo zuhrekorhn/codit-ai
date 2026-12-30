@@ -39,7 +39,7 @@ Görseli isteği alan API süreci üretir, çünkü metin yalnızca o görevin b
 
 Kullanıcı mesajına eklediği görseli önce buraya yükler (ADR 0021). JPEG, PNG ve WebP kabul edilir. Dosya en fazla 5 MB, kenarı en fazla 4096 piksel olabilir. Türü dosyanın baytlarından anlarım, isteğin başlığına güvenmem. Konum, cihaz ve tarih gibi gizli bilgileri siler, görseli şifreleyip saklarım.
 
-Yüklemek için zorunlu onaylar gerekir. Bir çalışma alanı saatte en fazla 60 görsel yükleyebilir. Mesajla gönderilen görsele sohbetinin kimliği yazılır ve görsel o sohbetle birlikte silinir. Gönderilmeyen görsel 24 saat sonra silinir. `chat` 12 saatten eski görseli mesaja eklemez, çünkü bağlama olayı gecikirse görsel silinebilir.
+Yüklemek için zorunlu onaylar gerekir. Bir çalışma alanının saatte yükleyebileceği görsel sınırlıdır. Sınırı yönetici belirler, başlangıçta 60'tır. Mesajla gönderilen görsele sohbetinin kimliği yazılır ve görsel o sohbetle birlikte silinir. Gönderilmeyen görsel 24 saat sonra silinir. `chat` 12 saatten eski görseli mesaja eklemez, çünkü bağlama olayı gecikirse görsel silinebilir.
 
 ## Yüklenen görselin denetimi
 
@@ -47,7 +47,11 @@ Görseli `model` servisinin denetim ucuna sorarım (`POST /internal/moderation-c
 
 Denetime temizlenmiş görselin baytları gider, kullanıcının yüklediği ham dosya değil. Temizlik piksellere dokunmuyor, yalnızca EXIF'i ve dosyaya eklenmiş fazla baytları atıyor, yani sağlayıcı da aynı görseli görüyor.
 
-Denetimden geçmeyen görsel 422 `content_blocked` alır. Hangi konuya takıldığını dönmem, çünkü yüklemenin hata satırı tek cümle gösteriyor; konuya göre değişen metinler mesaj yolunda duruyor.
+Denetimden geçmeyen görsel 422 `content_blocked` alır, hangi konuya takıldığını dönmem. Tek istisna kendine zarar verme konusudur: orada `content_blocked_self_harm` dönerim ve site mesaj yolundaki gibi ALO 183'ün numarasını gösterir.
+
+Reddedilen görsel saatlik sınırdan düşmez, çünkü sınır kaydedilen dosyaları sayıyor ve reddedilen dosya hiç kaydedilmiyor.
+
+Denetim yükleme anında yapılır, mesaj gönderilirken tekrarlanmaz. Yönetici arada ayarı sıkılaştırırsa önceden yüklenmiş görsel eski ayarla geçmiş olur. Mesaja eklenmeyen dosya en geç 12 saat içinde kullanılamaz hale geldiği için bu pencere kısa, bunu bilerek kabul ediyorum.
 
 Denetim cevap vermezse görsel reddedilir ve 503 `moderation_unavailable` döner. `chat` aynı durumda mesajın metnini geçiriyor. Bu farkı bilerek bıraktım: denetimin kendi arızası yüzünden kimsenin sohbetini durdurmak istemiyorum, ama görsel isteği çok daha seyrek geliyor ve duran bir yükleme duran bir sohbetten daha az zarar veriyor.
 

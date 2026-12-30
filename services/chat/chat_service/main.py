@@ -14,6 +14,7 @@ from codit_platform.http_client import ServiceClient, ServiceTokenProvider
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
 from codit_platform.ready import ready_router
+from codit_platform.status import status_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
@@ -30,6 +31,7 @@ from chat_service.adapters.conversation_summaries import SqlConversationSummarie
 from chat_service.adapters.conversations import SqlConversationRepository
 from chat_service.adapters.data_keys import DataKeyCipher
 from chat_service.adapters.env_master_key import EnvMasterKey
+from chat_service.adapters.guest_settings import SqlGuestSettings
 from chat_service.adapters.media_jobs_files import HttpAttachedFiles
 from chat_service.adapters.media_jobs_images import HttpImageJobs
 from chat_service.adapters.message_ratings import SqlMessageRatings
@@ -42,7 +44,7 @@ from chat_service.adapters.moderation import ModelModeration
 from chat_service.adapters.saved_conversations import SqlSavedConversations
 from chat_service.adapters.search_limit import message_search_limit, title_search_limit
 from chat_service.adapters.summarizer import READ_SECONDS, HttpSummarizer
-from chat_service.adapters.tables import audit_logs
+from chat_service.adapters.tables import audit_logs, outbox
 from chat_service.api.admin_reports import admin_reports_router
 from chat_service.api.answer_streams import add_answer_handlers
 from chat_service.api.answers import answers_router
@@ -80,7 +82,7 @@ from chat_service.config import ChatApiSettings
 MEDIA_JOBS_READ_SECONDS = 30.0
 
 # İşlem geçmişinin konuları (contracts/openapi/chat.yaml).
-AUDIT_TOPICS = {"reports": ("report.reviewed",)}
+AUDIT_TOPICS = {"reports": ("report.reviewed",), "settings": ("guest_settings.updated",)}
 
 
 def create_app(
@@ -161,6 +163,7 @@ def create_app(
     read = ReadMessages(SqlMessageReader(engine, cipher))
     summaries = SqlConversationSummaries(engine, cipher)
     preparing = PrepareSummaries(summaries, HttpSummarizer(summarizer), credits_)
+    guests = SqlGuestSettings(engine)
     send = SendMessage(
         SqlConversationRepository(engine, cipher),
         read,
@@ -173,6 +176,7 @@ def create_app(
         SummarizedHistory(summaries, preparing, enabled=settings.summaries),
         attached_files,
         ModelModeration(moderation),
+        guests,
         clock=lambda: datetime.now(UTC),
     )
 
@@ -209,6 +213,9 @@ def create_app(
     app = FastAPI(title="chat", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine, redis_url=settings.redis_url.get_secret_value()))
+    app.include_router(
+        status_router(engine, redis_url=settings.redis_url.get_secret_value(), outbox=outbox)
+    )
     manage = ManageConversations(SqlSavedConversations(engine, cipher), model_service, search_limit)
     cancel = CancelAnswer(answers, model_service, read)
     app.include_router(conversations_router(manage))
@@ -237,7 +244,7 @@ def create_app(
     app.include_router(trial_messages_router(read, cancel, manage, guest))
     claim = ClaimConversations(AccountTrialOwners(account), SqlConversationClaims(engine))
     app.include_router(claim_router(claim, guest))
-    app.include_router(limits_router(settings.answers_per_minute))
+    app.include_router(limits_router(settings.answers_per_minute, guests))
     app.include_router(admin_reports_router(BrowseReports(reports)))
     app.include_router(
         audit_logs_router(

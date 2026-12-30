@@ -39,5 +39,13 @@ class ActorBlockedError(Exception):
     """İşlemi yapan yönetici engelli. Elindeki token bitene kadar istek atabilir."""
 
 
+class ActorNotAdminError(Exception):
+    """İşlemi yapanın yetkisi kaldırılmış. Elindeki token bitene kadar istek atabilir."""
+
+
+class UserIsAdminError(Exception):
+    """Yönetici engellenemez, önce yetkisi kaldırılır."""
+
+
 class AccountDeletedError(Exception):
     """Silinen hesap engellenemez, engeli de kaldırılamaz."""

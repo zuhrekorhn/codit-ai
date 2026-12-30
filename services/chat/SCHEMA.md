@@ -365,9 +365,13 @@ Kurallar:
 - Satır, kullanıcı mesajı ve cevabın `pending` satırıyla aynı transaction içinde yazılır (bkz. `tbl_messages` → ayrıntılı sıra).
 - Aynı anahtar tekrar gelirse `message_id`'deki mesajın durumuna bakılır: `pending` ya da `streaming` ise `409 request_in_progress` (gövdede `message_id`), bitmişse mesajın son hali JSON olarak döner.
 
+### `tbl_guest_settings` — misafirin mesaj sınırı
+
+Tek satırlık ayar (#1043). `max_characters`, misafirin bir mesajda yazabileceği en fazla karakterdir. 500 ile 10.000 arasındadır (CHECK). Başlangıç değerini migration yazar: 4.000. Her misafir mesajında yeniden okunur, bu yüzden değişiklik hemen geçerli olur. Misafirin açık olup olmadığı ve günlük hakkı `account`'tadır.
+
 ### `tbl_audit_logs` — yönetici işlemleri
 
-Bir yönetici şikâyeti "bakıldı" diye işaretleyince, aynı transaction'da buraya bir satır yazılır (#980). Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Satırda kullanıcının notu yoktur, yalnızca şikâyet edilen mesajın kimliği vardır. Sohbet silinince bu satır kalır.
+Bir yönetici şikâyeti "bakıldı" diye işaretleyince ya da misafirin mesaj sınırını değiştirince, aynı transaction'da buraya bir satır yazılır (#980). Tanımı bütün servislerde aynıdır ([ADR 0008](../../docs/adr/0008-admin-denetim-kaydi.md)). Satırda kullanıcının notu yoktur, yalnızca şikâyet edilen mesajın kimliği vardır. Sohbet silinince bu satır kalır.
 
 ### `tbl_outbox` — giden olaylar
 

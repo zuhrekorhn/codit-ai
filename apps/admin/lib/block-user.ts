@@ -22,6 +22,7 @@ const FAILED = {
 // 409 cevabının kodları.
 const CONFLICTS: Record<string, string> = {
   account_deleted: "Bu kullanıcı az önce hesabını silmiş.",
+  user_is_admin: "Bu kişi yönetici. Engellemek için önce yönetici yetkisinin kaldırılması gerekir.",
   cannot_block_self: "Kendi hesabını engelleyemezsin.",
 };
 const UNKNOWN =

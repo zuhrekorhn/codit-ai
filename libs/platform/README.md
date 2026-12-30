@@ -8,10 +8,12 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 
 - `codit_platform.health`: her servisin açtığı `GET /health` ucu. Kuralı `contracts/openapi/README.md` dosyasında.
 - `codit_platform.ready`: her servisin açtığı `GET /ready` ucu. Servisin veritabanına ve kullanıyorsa Redis'e en fazla 3 saniyede ulaşıp ulaşmadığına bakar. Ulaşamadığı parçayı log'a `ready.dependency_unavailable` olarak yazar.
+- `codit_platform.status`: her servisin açtığı `GET /status` ucu. Veritabanının, Redis'in ve giden kutusunun durumunu söyler. Panelin Sistem sağlığı sayfası için `usage` onu okur.
 - `codit_platform.config`: ortak ayarlar (`PlatformSettings`). Ayarları ortam değişkenlerinden, yerelde kökteki `.env` dosyasından da okur. Eksik ya da yanlış bir ayar varsa servis açılırken hata verir. Her servis bu sınıftan türeyen kendi ayar sınıfını yazar.
 - `codit_platform.log`: JSON log. Servis açılışta `configure_logging` fonksiyonunu bir kez çağırır, bundan sonra her log satırı tek bir JSON nesnesi olur. uvicorn'un satırları da aynı biçime girer. HTTP istemcisinin (`httpx2`) bilgi satırlarını yazmıyorum, çünkü çağrılan adresi sorgusuyla birlikte taşıyorlar ve sorguda e-posta olabilir.
 - `codit_platform.db`: veritabanı bağlantısı. `create_engine` servisin veritabanına bağlanan async bağlantı havuzunu kurar. `NAMING_CONVENTION` kısıtların (primary key, unique, foreign key) ad kuralıdır. Ayrıntısı aşağıda.
 - `codit_platform.migrations`: her servisin `migrations/env.py` dosyasının çağırdığı `run_migrations` fonksiyonu.
+- `codit_platform.db_grants`: servisin az yetkili veritabanı kullanıcısına izinlerini verir. `run_migrations` onu her çalıştığında çağırır.
 - `codit_platform.problems`: bütün hata cevaplarını ortak biçime (Problem Details) çevirir. Ayrıntısı aşağıda.
 - `codit_platform.auth`: gelen token'ı doğrular, kullanıcıyı ya da çağıran servisi verir. Ayrıntısı aşağıda.
 - `codit_platform.outbox`: outbox yazıcı. `outbox_table` her servisin `tbl_outbox` tablosunu tanımlar, `write_event` olayı iş verisiyle aynı transaction'a yazar. Ayrıntısı aşağıda.
@@ -23,6 +25,7 @@ Buraya yalnızca bütün servislerin aynı şekilde ihtiyaç duyduğu altyapı k
 - `codit_platform.cleanup`: süresi dolan kayıtları silen görev. Ayrıntısı aşağıda.
 - `codit_platform.deleted_accounts`: silinmiş hesapların listesi. `deleted_accounts_table` her servisin `tbl_deleted_accounts` tablosunu tanımlar, `old_deleted_accounts` 3 yılı dolan satırları siler. Listenin nedeni [docs/DATA_RETENTION.md](../../docs/DATA_RETENTION.md#silmeden-sonra-gelen-veri) belgesinde.
 - `codit_platform.worker`: arka plan süreçlerinin ortak açılışı ve kapanışı. `run_worker` log'u ve izlemeyi kurar, Docker SIGTERM gönderince worker'a durmasını söyler. `account-worker`, `chat-worker`, `model-worker` ve `usage-worker` bunu kullanır.
+- `codit_platform.worker_alive`: olay dinlemeyen worker'ın açık olduğunu RabbitMQ'da gösterir. `account-worker` ve `model-worker` `run_alive` ile kendi `.alive` kuyruklarını dinler.
 - `codit_platform.http_client`: servisler arası HTTP istemcisi. `ServiceClient` zaman aşımı, tekrar deneme ve izlemeyi kendisi yapar. Ayrıntısı aşağıda.
 - `codit_platform.redis_client`: Redis bağlantısı. `create_redis` istemciyi en fazla 50 bağlantılık bir havuzla kurar. Havuz doluysa istek, verilen süre kadar sıra bekler.
 - `codit_platform.rate_limit`: hız sınırı. `RedisRateLimiter` bir isteği Redis'te sayar ve sınır dolduysa kaç saniye bekleneceğini döner. Ayrıntısı aşağıda.
@@ -42,7 +45,7 @@ configure_telemetry(app, service="chat", settings=settings)
 
 - İstek `traceparent` başlığıyla gelirse servis o izi sürdürür. Başlık yoksa yeni bir iz başlatır.
 - İstek içinde yazılan her log satırına `trace_id` ve `span_id` alanları eklenir. İstek dışında yazılan satırlarda bu alanlar yoktur.
-- `/health` ve `/ready` izlenmez. Docker ve Traefik `/health`'e sık sık bakar, izler bu kontrollerle dolardı.
+- `/health`, `/ready` ve `/status` izlenmez. Docker ve Traefik `/health`'e sık sık bakar, izler bu kontrollerle dolardı.
 - HTTP'si olmayan bir süreç (worker) `app` yerine `None` verir. İzleme ve log gönderimi aynı şekilde kurulur, yalnızca FastAPI bağlanmaz.
 - Akan cevabın her parçası için ayrı bir adım açılmaz. Uzun bir cevapta bu adımlar binlerce olurdu.
 - İzler `OTEL_EXPORTER_OTLP_ENDPOINT` adresine gönderilir (Docker içinde `http://otel-lgtm:4318`). Adres boşsa izler hiçbir yere gönderilmez, ama `trace_id` yine üretilir ve log'a yazılır. Testler ve izleme kapalıyken yerelde çalışan servis bu yüzden hata satırı basmaz.
@@ -76,6 +79,8 @@ metadata = MetaData(naming_convention=NAMING_CONVENTION)
 Ad kuralı olunca kısıtlara elle ad vermem gerekmiyor. Örneğin `tbl_conversations` tablosundaki `slug` sütununun UNIQUE kısıtı kendiliğinden `uq_tbl_conversations_slug` adını alır. Alembic bir kısıtı sonradan değiştirmek ya da silmek istediğinde onu bu adla bulur.
 
 Tabloları Alembic kurar. Migration uygulama açılırken değil, ayrı bir komutla çalışır. Her servisin `migrations/env.py` dosyası yalnızca `codit_platform.migrations.run_migrations` fonksiyonunu çağırır. Bu fonksiyon veritabanına normal (async olmayan) bağlanır ve henüz uygulanmamış migration'ları sırayla uygular. Her migration kendi transaction'ında çalışır. Biri hata verirse öncekiler kalır. Hata düzeltilip komut tekrar çalıştırılınca kaldığı yerden devam eder. Örnek kurulum `services/chat` klasöründe, komutlar `services/chat/README.md` dosyasında.
+
+`run_migrations` işini bitirince servisin az yetkili kullanıcısına (`app_role`, ör. `chat_app`) izinlerini verir. Yeni bir tablo ekleyen migration'da ayrıca izin yazmak gerekmez. Kullanıcı bütün tablolarda satır okur ve yazar. Denetim kaydında yalnızca okur ve ekler, `alembic_version` tablosuna hiç dokunamaz. Kullanıcı henüz açılmamışsa komut hata verip durur. Yönetici kullanıcıyla çalışan testlerde ise log'a yalnızca `migrations.app_role_missing` yazılır. Kullanıcıların nasıl açıldığı [infra/README.md](../../infra/README.md#az-yetkili-ikinci-kullanıcı) dosyasında.
 
 ## Hata cevapları
 

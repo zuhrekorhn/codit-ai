@@ -26,11 +26,18 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from media_jobs_service.adapters.file_cipher import AesFileCipher
-from media_jobs_service.adapters.tables import deleted_accounts, media_files, metadata
+from media_jobs_service.adapters.tables import (
+    deleted_accounts,
+    media_files,
+    metadata,
+    upload_settings,
+)
 from media_jobs_service.config import MediaJobsApiSettings
 from media_jobs_service.main import create_app
 
 pytestmark = pytest.mark.anyio
+
+UPLOAD_SETTINGS = "/v1/admin/media-jobs/upload-settings"
 
 # Kök conftest.py'deki Storage. mypy bu servisi ayrı incelediği için o tip buradan görünmüyor.
 Storage = Any
@@ -55,6 +62,8 @@ async def engine(empty_database_url: str) -> AsyncIterator[AsyncEngine]:
     engine = create_engine(empty_database_url)
     async with engine.begin() as connection:
         await connection.run_sync(metadata.create_all)
+        # Migration'ın yazdığı başlangıç ayarı.
+        await connection.execute(insert(upload_settings).values(images_per_hour=60))
     yield engine
     await engine.dispose()
 
@@ -534,6 +543,53 @@ async def test_bir_saatte_en_fazla_60_gorsel_yuklenir(
     assert (over.status_code, over.json()["code"]) == (429, "too_many_uploads")
 
 
+async def _changes(client: AsyncClient) -> list[dict[str, Any]]:
+    params = {"topic": "settings"}
+    response = await client.get("/v1/admin/media-jobs/audit-logs", params=params)
+    items: list[dict[str, Any]] = response.json()["items"]
+    return items
+
+
+async def test_yonetici_saatlik_siniri_degistirir_ve_islem_gecmisine_yazilir(
+    engine: AsyncEngine, keys: list[str], connect: Connect
+) -> None:
+    for _ in range(5):
+        await upload_row(engine, WORKSPACE)
+    admin = MEMBER | {"roles": ["admin"], "acr": "mfa"}
+
+    async with connect(admin) as client:
+        assert (await client.get(UPLOAD_SETTINGS)).json() == {"images_per_hour": 60}
+        for _ in range(2):
+            changed = await client.put(UPLOAD_SETTINGS, json={"images_per_hour": 5})
+        over = await _upload(client, keys, png())
+        logs = await _changes(client)
+
+    assert (changed.status_code, changed.json()) == (200, {"images_per_hour": 5})
+    assert (over.status_code, over.json()["code"]) == (429, "too_many_uploads")
+    # Aynı değer ikinci kez yazılınca kayıt oluşmaz.
+    [log] = logs
+    assert (log["action"], log["actor_user_id"]) == ("upload_settings.updated", MEMBER["uid"])
+    assert (log["before"], log["after"]) == ({"images_per_hour": 60}, {"images_per_hour": 5})
+
+
+@pytest.mark.parametrize("value", [4, 301, "60", None])
+async def test_aralik_disindaki_saatlik_sinir_kaydedilmez(connect: Connect, value: object) -> None:
+    async with connect(MEMBER | {"roles": ["admin"], "acr": "mfa"}) as client:
+        refused = await client.put(UPLOAD_SETTINGS, json={"images_per_hour": value})
+        settings = (await client.get(UPLOAD_SETTINGS)).json()
+
+    assert refused.status_code == 422
+    assert settings == {"images_per_hour": 60}
+
+
+async def test_uye_saatlik_siniri_goremez_ve_degistiremez(connect: Connect) -> None:
+    async with connect(MEMBER) as client:
+        assert (await client.get(UPLOAD_SETTINGS)).status_code == 403
+        changed = await client.put(UPLOAD_SETTINGS, json={"images_per_hour": 5})
+
+    assert changed.status_code == 403
+
+
 # Yüklenen görselin içerik denetimi (#368). model'in denetim ucu sahtedir (_Services).
 
 BLOCKED = {
@@ -558,15 +614,25 @@ NO_TOPICS: dict[str, Any] = {
 }
 
 
+@pytest.mark.parametrize(
+    ("topic", "code"),
+    [("violence", "content_blocked"), ("self_harm", "content_blocked_self_harm")],
+)
 async def test_denetimden_gecmeyen_gorsel_kaydedilmez(
-    engine: AsyncEngine, keys: list[str], connect: Connect, services: _Services, storage: Storage
+    engine: AsyncEngine,
+    keys: list[str],
+    connect: Connect,
+    services: _Services,
+    storage: Storage,
+    topic: str,
+    code: str,
 ) -> None:
-    services.decision = (200, BLOCKED)
+    services.decision = (200, BLOCKED | {"topic": topic})
 
     async with connect(MEMBER) as client:
         response = await _upload(client, keys, png())
 
-    assert (response.status_code, response.json()["code"]) == (422, "content_blocked")
+    assert (response.status_code, response.json()["code"]) == (422, code)
     assert await _count(engine) == 0
     # Depoya da yazılmamış olmalı: denetim şifrelemeden önce çalışıyor.
     listed = storage.client.list_objects_v2(Bucket=storage.bucket, Prefix=f"{WORKSPACE}/")

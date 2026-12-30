@@ -10,6 +10,7 @@ import {
   currentLimits,
   LIMIT_FIELDS,
   limitCost,
+  MEMBER_FIELDS,
   type NewLimits,
   readLimits,
   readSpendingLimits,
@@ -27,8 +28,8 @@ export function EditLimits() {
   // Doluysa pencere açıktır.
   const [current, setCurrent] = useState<SpendingLimits | null>(null);
 
-  // Üç sınır birlikte gönderilir. Sayfa uzun süredir açıksa eski bir değer geri yazılmasın diye
-  // sınırlar pencere açılırken yeniden okunur.
+  // Sayfa uzun süredir açık olabilir. Pencere eski değerlerle başlamasın diye sınırlar açılırken
+  // yeniden okunur.
   async function open() {
     if (isReading) return;
     setIsReading(true);
@@ -59,11 +60,15 @@ export function EditLimits() {
           description="Yeni sınırlar hemen geçerli olur, süren cevaplar kesilmez."
           submitText="Sınırları değiştir"
           read={readLimits}
-          send={saveLimits}
+          send={(limits) => saveLimits(limits, current.updated_at, setCurrent)}
           onClose={() => setCurrent(null)}
           returnFocus={() => openerRef.current}
         >
-          {(errors) => <LimitFields current={current} errors={errors} />}
+          {(errors) => (
+            // key: sınırlar o arada değiştiyse kutular yeni değerlerle baştan açılır. Yazılanlar
+            // kalsaydı dokunulmayan kutulardaki eski değerler yenilerin üstüne yazılırdı.
+            <LimitFields key={current.updated_at} current={current} errors={errors} />
+          )}
         </OperationDialog>
       )}
     </>
@@ -99,6 +104,17 @@ function LimitFields({ current, errors }: { current: SpendingLimits; errors: Fie
           />
         );
       })}
+      {MEMBER_FIELDS.map(({ name, label, note }) => (
+        <TextField
+          key={name}
+          name={name}
+          label={label}
+          hint={`${note} Şu an ${current[name]}.`}
+          inputMode="numeric"
+          defaultValue={current[name]}
+          error={errors[name]}
+        />
+      ))}
       <div role="status" className="text-sm text-warning empty:hidden">
         {warnings.map((text) => (
           <p key={text}>{text}</p>

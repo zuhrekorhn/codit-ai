@@ -4,7 +4,7 @@ ports/identities.py arayüzünün gerçek hali.
 """
 
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from typing import Any, get_args
@@ -26,7 +26,9 @@ logger = logging.getLogger(__name__)
 
 # Servis adından farklı, çünkü Keycloak her realm'de "account" adlı bir istemciyi kendisi açar.
 CLIENT_ID = "account-service"
-_USERS = "/admin/realms/codit/users"
+ADMIN_ROLE = "admin"
+_REALM = "/admin/realms/codit"
+_USERS = f"{_REALM}/users"
 
 # Keycloak güncellemede bu alanları da ister, yoksa isteği reddeder. "enabled" bilerek yok:
 # gönderilseydi yanlış paroladan geçici olarak kilitlenmiş hesabın kilidi açılırdı.
@@ -70,6 +72,10 @@ class KeycloakIdentityProvider:
             if version
         )
 
+    async def verified_email(self, subject: str) -> str | None:
+        user = (await self._request("GET", _user_path(subject))).json()
+        return user.get("email") if user.get("emailVerified") is True else None
+
     async def close(self, subject: str) -> None:
         path = _user_path(subject)
         try:
@@ -95,6 +101,56 @@ class KeycloakIdentityProvider:
             # Kapatma yarıda kaldıysa eski oturumlar duruyor. Giriş açılınca geri gelmesinler.
             await self._request("POST", f"{path}/logout", missing_ok=True)
             await self._request("PUT", path, _kept(user) | opened, missing_ok=True)
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+
+    async def reset_credentials(self, subject: str) -> None:
+        try:
+            await self._delete_credentials(subject, "password")
+            # Açık oturumu olan biri, telefon silinince hemen kendi telefonunu tanıtabilirdi.
+            await self._request("POST", f"{_user_path(subject)}/logout")
+            await self._delete_credentials(subject, "otp")
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+
+    async def has_phone(self, subject: str) -> bool:
+        try:
+            return bool(await self._credentials(subject, "otp"))
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+
+    async def _credentials(self, subject: str, kind: str) -> list[str]:
+        found = (await self._request("GET", f"{_user_path(subject)}/credentials")).json()
+        return [credential["id"] for credential in found if credential["type"] == kind]
+
+    async def _delete_credentials(self, subject: str, kind: str) -> None:
+        for credential_id in await self._credentials(subject, kind):
+            path = f"{_user_path(subject)}/credentials/{credential_id}"
+            await self._request("DELETE", path, missing_ok=True)
+
+    async def give_admin_role(self, subject: str) -> None:
+        try:
+            role = (await self._request("GET", f"{_REALM}/roles/{ADMIN_ROLE}")).json()
+            await self._request("POST", f"{_user_path(subject)}/role-mappings/realm", [role])
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+
+    async def end_sessions(self, subject: str) -> None:
+        try:
+            await self._request("POST", f"{_user_path(subject)}/logout", missing_ok=True)
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+
+    async def remove_admin_role(self, subject: str) -> None:
+        path = f"{_user_path(subject)}/role-mappings/realm"
+        try:
+            found = await self._request("GET", path, missing_ok=True)
+            if found.status_code == 404:
+                return
+            # Keycloak rolü adıyla değil, kendi kaydındaki haliyle ister.
+            admin = [role for role in found.json() if role["name"] == ADMIN_ROLE]
+            if admin:
+                await self._request("DELETE", path, admin, missing_ok=True)
         except ServiceUnavailableError as error:
             raise IdentityProviderUnavailableError from error
 
@@ -130,11 +186,25 @@ class KeycloakIdentityProvider:
             raise IdentityProviderUnavailableError from error
         return True
 
+    async def erase_rejected(self, subject: str, *, is_allowed: Callable[[str], bool]) -> bool:
+        path = _user_path(subject)
+        try:
+            found = await self._request("GET", path, missing_ok=True)
+            if found.status_code == 404:
+                return False
+            user = found.json()
+            if not _has_signup_mark(user) or is_allowed(user.get("email") or ""):
+                return False
+            await self._request("DELETE", path, missing_ok=True)
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+        return True
+
     async def _request(
         self,
         method: str,
         path: str,
-        body: dict[str, object] | None = None,
+        body: dict[str, object] | list[dict[str, object]] | None = None,
         *,
         missing_ok: bool = False,
     ) -> httpx2.Response:
@@ -157,8 +227,11 @@ def _user_path(subject: str) -> str:
 
 
 def _is_signup(user: dict[str, Any], before: float) -> bool:
-    attributes = user.get("attributes") or {}
-    return bool(attributes.get(_SIGNUP_MARK)) and user["createdTimestamp"] < before
+    return _has_signup_mark(user) and user["createdTimestamp"] < before
+
+
+def _has_signup_mark(user: dict[str, Any]) -> bool:
+    return bool((user.get("attributes") or {}).get(_SIGNUP_MARK))
 
 
 def _kept(user: dict[str, Any]) -> dict[str, object]:

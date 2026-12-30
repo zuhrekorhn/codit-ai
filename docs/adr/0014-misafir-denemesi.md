@@ -22,10 +22,10 @@ Arayüzün sunucusu tarayıcıya rastgele bir kimlik verir ve onu 7 günlük bir
 
 ### Maliyeti beş sınır tutar
 - Cloudflare Turnstile, oturum açan kişinin bot olmadığını denetler. Cevabı `account` sunucuda doğrular.
-- Aynı IP'den günde en fazla 10 ücretsiz mesaj yazılabilir.
+- Aynı IP'den günde en fazla 10 ücretsiz mesaj yazılabilir. Bu sayı ve aşağıdaki tavan panelden değişir (güncelleme 2026-12-29, #997).
 - Bütün ziyaretçilerin günlük toplamının bir tavanı vardır.
-- Misafirin mesajı en fazla 4.000 karakter, cevabı en fazla 1.000 token olur.
-- `GUEST_CHAT_ENABLED` ayarı denemeyi tamamen kapatır. Varsayılanı kapalıdır.
+- Misafirin mesajı en fazla 4.000 karakter, cevabı en fazla 1.000 token olur. Mesajın uzunluğunu 29 Aralık'tan beri panelden değiştirebiliyorum (#1043).
+- Yönetici denemeyi tamamen kapatabilir. Yeni bir kurulumda deneme kapalı başlar. Bu ayar önce `GUEST_CHAT_ENABLED` ortam değişkenindeydi. Artık `account`'un veritabanında duruyor, site de oradan okuyor (güncelleme 2026-12-29, #997).
 
 IP sınırının çalışması için servislerin gerçek IP'yi görmesi gerekir. Arayüzün sunucusu bunu Traefik'e iletir. Traefik yalnızca güvendiği adreslerden gelen bilgiyi kabul eder.
 

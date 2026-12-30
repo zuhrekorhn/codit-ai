@@ -10,6 +10,7 @@ from media_jobs_service.domain.image_file import ContentType
 from media_jobs_service.ports.moderation import (
     ModerationBlockedError,
     ModerationUnavailableError,
+    SelfHarmBlockedError,
 )
 
 logger = logging.getLogger(__name__)
@@ -60,4 +61,6 @@ def _raise_for(decision: _Decision) -> None:
     if decision.topic is None:
         logger.warning("moderation.unavailable", extra={"reason": "outage"})
         raise ModerationUnavailableError
+    if decision.topic == "self_harm":
+        raise SelfHarmBlockedError
     raise ModerationBlockedError(decision.topic)

@@ -20,7 +20,7 @@ from jsonschema import Draft202012Validator
 from pydantic import SecretStr
 from sqlalchemy import Engine, create_engine, insert
 
-from account_service.adapters.tables import metadata, users, workspaces
+from account_service.adapters.tables import metadata, signup_settings, users, workspaces
 from account_service.config import AccountApiSettings
 from account_service.main import create_app
 
@@ -32,6 +32,8 @@ NOW = datetime(2026, 12, 20, 12, tzinfo=UTC)
 def engine(empty_database_url: str) -> Iterator[Engine]:
     engine = create_engine(empty_database_url)
     metadata.create_all(engine)
+    with engine.begin() as connection:
+        connection.execute(insert(signup_settings).values(open_to="everyone", domains=[]))
     yield engine
     engine.dispose()
 
@@ -102,7 +104,7 @@ def restored_logging() -> Iterator[None]:
 
 def _sign_in(app: FastAPI, *roles: str) -> None:
     app.dependency_overrides[current_user] = lambda: User(
-        uuid.uuid4(), frozenset(), frozenset(roles)
+        uuid.uuid4(), frozenset(), frozenset(roles), second_factor=True
     )
 
 
@@ -350,18 +352,6 @@ def test_alanlarin_sahipleri_gelir(client: TestClient, engine: Engine, keycloak:
     assert keycloak.searches == []
 
 
-def test_misafir_sinirlari_ayardan_gelir(client: TestClient, settings: AccountApiSettings) -> None:
-    body = client.get("/v1/admin/account/trial-settings").json()
-
-    _assert_matches("TrialSettings", body)
-    assert body == {
-        "is_open": settings.guest_chat_enabled,
-        "messages_per_device": settings.trial_messages_per_device,
-        "messages_per_ip": settings.trial_messages_per_ip,
-        "daily_cap": settings.trial_daily_cap,
-    }
-
-
 def test_alan_kimligi_yazilmazsa_422_alir(client: TestClient) -> None:
     assert client.get("/v1/admin/account/workspaces").status_code == 422
 
@@ -383,4 +373,3 @@ def test_yonetici_olmayan_uyeleri_goremez(
     assert client.get(f"/v1/admin/users/{uuid.uuid4()}").status_code == 403
     workspaces_path = f"/v1/admin/account/workspaces?id={uuid.uuid4()}"
     assert client.get(workspaces_path).status_code == 403
-    assert client.get("/v1/admin/account/trial-settings").status_code == 403

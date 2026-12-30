@@ -45,11 +45,12 @@ const REJECTED: Record<string, string> = {
 // Misafirin gördüğü farklı metinler.
 const GUEST_REJECTED: Record<string, string> = {
   trial_exhausted: "Bugünkü ücretsiz mesajını kullandın.",
+  trial_closed: "Üye olmadan yazmak şu an kapalı.",
   membership_required: "Görsel oluşturmak için üye olman gerekiyor.",
   trial_session_claimed: "Bu sohbet bir hesaba eklenmiş. Devam etmek için giriş yapman gerekiyor.",
   turnstile_failed:
     "Bot denetimi tamamlanamadı. Reklam engelleyicin varsa bu sitede kapatıp yeniden gönder.",
-  too_long: "Mesajın çok uzun. Üye olmadan en fazla 4.000 karakter yazabilirsin.",
+  too_long: "Mesajın çok uzun. Kısaltıp yeniden gönder.",
   unauthenticated: "Oturumun sona ermiş. Sayfayı yenileyip yeniden gönder.",
   content_blocked: `${BLOCKED} ${BLOCKED_AGAIN} Ücretsiz hakkın düşmedi.`,
 };
@@ -68,7 +69,11 @@ const IMAGE_REJECTED: Record<string, string> = {
   content_blocked: `Bu görseli oluşturamadım, isteğini otomatik bir denetim durdurdu. ${BLOCKED_AGAIN} Kredin düşmedi.`,
 };
 
-export function rejectedText(code: string, isGuest = false, isImage = false) {
+// limit: yöneticinin misafirin mesajına koyduğu sınır. Yalnızca mesaj uzunsa gelir.
+export function rejectedText(code: string, isGuest = false, isImage = false, limit?: number) {
+  if (isGuest && code === "too_long" && limit !== undefined) {
+    return `Mesajın çok uzun. Üye olmadan en fazla ${limit.toLocaleString("tr-TR")} karakter yazabilirsin.`;
+  }
   const text = (isGuest ? GUEST_REJECTED[code] : undefined) ?? (isImage && IMAGE_REJECTED[code]);
   return text || REJECTED[code] || "Mesajın gönderilemedi. Biraz sonra yeniden dene.";
 }
@@ -83,6 +88,8 @@ const UPLOAD_FAILED: Record<string, string> = {
   // Mesaj yolundaki gibi hangi konuya takıldığını söylemiyoruz (#368). Burada "isteği değiştirip
   // yeniden dene" de demiyoruz, çünkü değiştirilecek bir metin yok, görselin kendisi duruyor.
   content_blocked: "Bu görseli ekleyemedim, otomatik bir denetim durdurdu. Başka bir görsel dene.",
+  // Yardım bilgisini bileşen ekliyor.
+  content_blocked_self_harm: "Bu görseli ekleyemedim, otomatik bir denetim durdurdu.",
   moderation_unavailable:
     "Görseli şu an denetleyemedim, bu yüzden ekleyemedim. Biraz sonra yeniden dene.",
 };

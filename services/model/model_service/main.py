@@ -12,6 +12,7 @@ from codit_platform.http_client import ServiceClient
 from codit_platform.log import configure_logging
 from codit_platform.problems import add_problem_handlers
 from codit_platform.ready import ready_router
+from codit_platform.status import status_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
@@ -43,7 +44,7 @@ from model_service.adapters.provider_key_history import SqlProviderKeyHistory
 from model_service.adapters.provider_key_names import SqlProviderKeyNames
 from model_service.adapters.spendings import RedisSpendings
 from model_service.adapters.system_prompts import SqlLivePrompt
-from model_service.adapters.tables import audit_logs
+from model_service.adapters.tables import audit_logs, outbox
 from model_service.adapters.thinking_counts import SqlThinkingCounts
 from model_service.adapters.try_events import SqlRouteEvents, SqlSummaryEvents, SqlTryEvents
 from model_service.api.admin_eval_comparisons import admin_eval_comparisons_router
@@ -51,6 +52,7 @@ from model_service.api.admin_eval_readings import admin_eval_readings_router
 from model_service.api.admin_eval_runs import admin_eval_runs_router, admin_eval_sets_router
 from model_service.api.admin_known_models import admin_known_models_router
 from model_service.api.admin_models import admin_models_router
+from model_service.api.admin_moderation_blocks import admin_moderation_blocks_router
 from model_service.api.admin_moderation_topics import admin_moderation_topics_router
 from model_service.api.admin_price_changes import admin_price_changes_router
 from model_service.api.admin_prices import admin_prices_router
@@ -70,6 +72,7 @@ from model_service.api.internal_moderation import internal_moderation_router
 from model_service.api.media import media_router
 from model_service.api.models import models_router
 from model_service.application.browse_models import BrowseModels
+from model_service.application.browse_moderation_blocks import BrowseModerationBlocks
 from model_service.application.cancel_completion import CancelCompletion
 from model_service.application.check_moderation import CheckModeration
 from model_service.application.choose_key import KeyChooser
@@ -193,6 +196,9 @@ def create_app(
     app = FastAPI(title="model", lifespan=lifespan)
     app.include_router(health_router)
     app.include_router(ready_router(engine, redis_url=settings.redis_url.get_secret_value()))
+    app.include_router(
+        status_router(engine, redis_url=settings.redis_url.get_secret_value(), outbox=outbox)
+    )
     live_prompt = SqlLivePrompt(engine)
     app.include_router(estimate_router(EstimateCompletion(catalog, live_prompt)))
     app.include_router(
@@ -258,9 +264,11 @@ def create_app(
     app.include_router(admin_rules_router(ManageRules(SqlManagedRules(engine))))
     moderation_topics = SqlModerationTopics(engine)
     app.include_router(admin_moderation_topics_router(ManageModerationTopics(moderation_topics)))
+    moderation_blocks = SqlModerationBlocks(engine)
+    app.include_router(admin_moderation_blocks_router(BrowseModerationBlocks(moderation_blocks)))
     app.include_router(
         internal_moderation_router(
-            CheckModeration(moderation_topics, moderation, SqlModerationBlocks(engine))
+            CheckModeration(moderation_topics, moderation, moderation_blocks)
         )
     )
     managed_prompts = SqlManagedPrompts(engine)
