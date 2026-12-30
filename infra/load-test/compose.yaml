@@ -32,11 +32,11 @@ services:
       model-seed:
         condition: service_completed_successfully
     environment:
-      PGPASSWORD: ${MODEL_DB_PASSWORD}
+      PGPASSWORD: ${MODEL_APP_DB_PASSWORD}
     command:
       - psql
       - --host=postgres
-      - --username=model
+      - --username=model_app
       - --dbname=model
       - --command=UPDATE tbl_models SET status = 'active', deactivated_at = NULL WHERE code = 'fake-slow'
     restart: "no"

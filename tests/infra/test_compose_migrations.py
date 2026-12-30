@@ -4,8 +4,12 @@ migrations/ klasörü olan her servisin compose'da bir "<ad>-migrate" adımı ol
 Bu adım servisin kendi imajıyla alembic'i çalıştırır ve kapanır. Aynı imajdan açılan
 uzun süreli parçalar (API ve worker) bu adım başarıyla bitmeden açılmamalı.
 Yoksa servis, tabloları henüz kurulmamış bir veritabanına bağlanır.
+
+Tabloların sahibi olan kullanıcıyı yalnızca bu adım kullanır. Servisler az yetkili ikinci
+kullanıcıyla bağlanır (ADR 0008).
 """
 
+import re
 from pathlib import Path
 from typing import Any
 
@@ -51,7 +55,7 @@ def test_her_servisin_migrate_adimi_var(name: str) -> None:
     assert migrate["command"][-2:] == ["upgrade", "head"]
     assert migrate["depends_on"]["postgres"]["condition"] == "service_healthy"
     assert migrate["restart"] == "no"
-    # Migrate adımı veritabanına servisin kendi kullanıcısıyla bağlanır.
+    # Migrate adımı veritabanına tabloların sahibi olan kullanıcıyla bağlanır.
     env_name = f"{name.upper().replace('-', '_')}_DATABASE_URL"
     assert f"://{name.replace('-', '_')}:" in migrate["environment"][env_name]
 
@@ -73,3 +77,27 @@ def test_servis_parcalari_migrate_bitmeden_acilmaz(name: str) -> None:
         assert condition == "service_completed_successfully", (
             f"{key}, {name}-migrate bitmeden açılıyor"
         )
+        database = name.replace("-", "_")
+        url = services[key]["environment"][f"{database.upper()}_DATABASE_URL"]
+        password = f"{database.upper()}_APP_DB_PASSWORD"
+        assert re.fullmatch(
+            rf"postgresql\+psycopg://{database}_app:\$\{{{password}\}}@postgres:5432/{database}",
+            url,
+        ), f"{key} az yetkili kullanıcıyla bağlanmıyor"
+
+
+@pytest.mark.parametrize("path", [COMPOSE_FILE, ROOT / "infra/load-test/compose.yaml"])
+def test_sahip_kullanicinin_parolasini_yalnizca_migrate_alir(path: Path) -> None:
+    # Yük denemesinin dosyasındaki !override ve !reset etiketleri burada önemsiz.
+    text = re.sub(r"!(override|reset)\b", "", path.read_text(encoding="utf-8"))
+    names = "|".join(name.replace("-", "_").upper() for name in SERVICES_WITH_MIGRATIONS)
+    owner_password = re.compile(rf"\$\{{({names})_DB_PASSWORD\b")
+
+    holders = {
+        key
+        for key, service in yaml.safe_load(text)["services"].items()
+        if owner_password.search(str(service))
+    }
+
+    # postgres boş kurulumda kullanıcıları açarken hepsinin parolasını bilir.
+    assert holders <= {"postgres", *(f"{name}-migrate" for name in SERVICES_WITH_MIGRATIONS)}

@@ -19,12 +19,19 @@ _WRITTEN_BY_DATABASE = frozenset({"id", "occurred_at"})
 def grant_app_role(connection: Connection, role: str) -> None:
     """Bütün tablolara satır izni verir. Denetim kaydında yalnızca okuma ve eklemeye izin verir.
 
-    Rol yoksa uyarı yazıp döner. Rolü infra/postgres/init/02-app-roles.sh açar.
+    Rolü infra/postgres/init/02-app-roles.sh açar. Rol yoksa RuntimeError verir, çünkü servis
+    açılınca bağlanamazdı. Yönetici kullanıcıda (testler, imaj denemesi) yalnızca uyarı yazar.
     Commit'i çağıran yapar. İzinlerin hepsi tek transaction'da verilmelidir, yoksa servis denetim
     kaydını kısa bir süre değiştirebilir.
     """
     query = text("SELECT EXISTS (SELECT FROM pg_roles WHERE rolname = :role)")
     if not connection.scalar(query, {"role": role}):
+        is_admin = text("SELECT rolsuper FROM pg_roles WHERE rolname = current_user")
+        if not connection.scalar(is_admin):
+            raise RuntimeError(
+                f"Veritabanı kullanıcısı {role} yok. Önce şunu çalıştır: docker compose exec"
+                " postgres bash /docker-entrypoint-initdb.d/02-app-roles.sh"
+            )
         logger.warning("migrations.app_role_missing: %s", role)
         return
 
