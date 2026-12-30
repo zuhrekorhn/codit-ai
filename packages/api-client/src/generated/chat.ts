@@ -1150,6 +1150,8 @@ export interface components {
         FromDay: string;
         /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
         ToDay: string;
+        /** @description Yalnızca bu yöneticinin yaptığı işlemler döner. Sistemin yaptıkları listede olmaz. */
+        ActorUserId: string;
     };
     requestBodies: never;
     headers: never;
@@ -2170,6 +2172,8 @@ export interface operations {
                 from?: components["parameters"]["FromDay"];
                 /** @description Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse 422 validation_failed döner. */
                 to?: components["parameters"]["ToDay"];
+                /** @description Yalnızca bu yöneticinin yaptığı işlemler döner. Sistemin yaptıkları listede olmaz. */
+                actor_user_id?: components["parameters"]["ActorUserId"];
                 /** @description reports şikâyetlerle ilgili işlemler, settings misafirin mesaj sınırıdır. */
                 topic?: "reports" | "settings";
             };

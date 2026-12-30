@@ -224,6 +224,8 @@ Bir sayfada 50 işlem var. Eski işlemlere "Daha eski işlemler" ile geçilir, y
 
 İşlemi sen yaptıysan "Sen", başka bir yönetici yaptıysa onun adı yazar. Adı okunamazsa ya da hesabını sildiyse adının yerinde kimliğinin başı yazar. Panelin tanımadığı bir işlem ya da alan gizlenmez, servisteki adıyla görünür. Denetim ayarının kaydında yalnızca değişen alan yazar.
 
+Liste yöneticiye göre süzülebilir. Seçim adresteki `yonetici` değerinde durur ve öbür sekmelerde de geçerlidir. Kutuda şu anki yöneticiler ve o sayfadaki işlemleri yapanlar vardır. Yetkisi kaldırılmış bir yönetici da kaydının göründüğü sayfadan seçilebilir.
+
 ## Yöneticiler
 
 Yönetici yetkisi olan kişileri gösterir. Liste her açılışta Keycloak'tan okunur (ADR 0012).

@@ -14,7 +14,8 @@ const PAGE_SIZE = 50;
 
 type Client = ReturnType<typeof gatewayClient>;
 // Her servis kendi kaydını tutar (ADR 0008).
-export type AuditQuery = { range?: DateRange } & (
+// actor: yalnızca bu yöneticinin yaptıkları.
+export type AuditQuery = { range?: DateRange; actor?: string } & (
   | { source: "model"; topic?: (typeof MODEL_TOPICS)[number]["value"] }
   | { source: "billing"; topic?: (typeof BILLING_TOPICS)[number]["value"] }
   | { source: "account"; topic?: (typeof ACCOUNT_TOPICS)[number]["value"] }
@@ -31,7 +32,7 @@ export async function loadAuditLogs(
   wanted: AuditQuery,
   cursor?: string,
 ): Promise<LoadedLogs> {
-  const page = { limit: PAGE_SIZE, cursor, ...wanted.range };
+  const page = { limit: PAGE_SIZE, cursor, actor_user_id: wanted.actor, ...wanted.range };
   try {
     const { data, response } = await readPage(client, wanted, page);
     if (data) return { status: "ready", logs: data.items, nextCursor: data.next_cursor };
@@ -43,7 +44,9 @@ export async function loadAuditLogs(
   }
 }
 
-function readPage(client: Client, wanted: AuditQuery, page: { limit: number; cursor?: string }) {
+type PageQuery = { limit: number; cursor?: string; actor_user_id?: string };
+
+function readPage(client: Client, wanted: AuditQuery, page: PageQuery) {
   if (wanted.source === "account") {
     const query = { ...page, topic: wanted.topic };
     return client.GET("/v1/admin/account/audit-logs", { params: { query } });

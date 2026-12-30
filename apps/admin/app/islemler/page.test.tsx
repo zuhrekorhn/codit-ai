@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 import { loadAdmin } from "@/lib/admin";
+import { loadAdmins } from "@/lib/admins";
 import { gatewayClient } from "@/lib/bff";
 import { problem, servers, startFakeServers } from "@/test/fake-servers";
 import { plan } from "@/test/offers";
@@ -12,12 +13,14 @@ import { user } from "@/test/users";
 import Page from "./page";
 
 vi.mock("@/lib/admin", () => ({ loadAdmin: vi.fn() }));
+vi.mock("@/lib/admins", () => ({ loadAdmins: vi.fn() }));
 
 beforeEach(() => {
   startFakeServers();
   vi.spyOn(console, "error").mockImplementation(() => {});
   const client = gatewayClient("erisim");
   vi.mocked(loadAdmin).mockResolvedValue({ access: "ready", client, userId: "u1" });
+  vi.mocked(loadAdmins).mockResolvedValue({ status: "ready", admins: [] });
 });
 afterEach(cleanup);
 
@@ -156,6 +159,7 @@ test("tarih ve konu servise gider, sonraki sayfada ve sekmede doğru taşınır"
     baslangic: "2026-12-01",
     bitis: "2026-12-05",
     konu: "fiyatlar",
+    yonetici: "",
   });
 });
 
@@ -215,6 +219,82 @@ test("işlemi yapan yöneticinin adı yazar, okunamazsa ya da silinmişse kısa 
     "Yönetici 12345678",
     "Yönetici 87654321",
   ]);
+});
+
+describe("yönetici süzgeci", () => {
+  const DENIZ = "a1000000-0000-4000-8000-000000000002";
+  const FORMER = "b2000000-0000-4000-8000-000000000003";
+  const account = (user_id: string | null, display_name: string) => ({
+    user_id,
+    display_name,
+    email: null,
+    has_phone: true,
+    is_blocked: false,
+  });
+  const admins = [account("u1", "Ayşe"), account(DENIZ, "Deniz Can"), account(null, "Elif")];
+  const box = () => screen.getByLabelText<HTMLSelectElement>("Yönetici");
+  const options = () => [...box().options].map((option) => option.text);
+
+  beforeEach(() => {
+    vi.mocked(loadAdmins).mockResolvedValue({ status: "ready", admins });
+  });
+
+  test("seçilen yönetici servise gider, sonraki sayfada ve öbür sekmede kalır", async () => {
+    const asked = await open({
+      logs: page([auditLog()], "c"),
+      query: { yonetici: DENIZ, konu: "fiyatlar" },
+    });
+
+    expect(asked.get("actor_user_id")).toBe(DENIZ);
+    expect(box().value).toBe(DENIZ);
+    const hrefOf = (name: string) => screen.getByRole("link", { name }).getAttribute("href");
+    expect(hrefOf("Daha eski işlemler")).toBe(`/islemler?konu=fiyatlar&yonetici=${DENIZ}&imlec=c`);
+    expect(hrefOf("Krediler, paketler ve sınırlar")).toBe(
+      `/islemler?sekme=krediler&yonetici=${DENIZ}`,
+    );
+    expect(hrefOf("Hepsi")).toBe(`/islemler?konu=fiyatlar&yonetici=${DENIZ}`);
+    const current = screen.getByRole("link", { name: "Modeller, kurallar ve promptlar" });
+    expect(current.getAttribute("aria-current")).toBe("page");
+  });
+
+  // Yetkisi kaldırılanın yaptıkları da süzülebilmeli. Siteye girmemiş kişinin kaydı olamaz.
+  test("kutuda şu anki yöneticiler ve sayfadaki işlemleri yapanlar var", async () => {
+    await open({ logs: page([auditLog({ actor_user_id: FORMER }), auditLog({ id: "l2" })]) });
+
+    expect(options()).toEqual(["Bütün yöneticiler", "Sen", "Deniz Can", "Yönetici b2000000"]);
+  });
+
+  test("liste okunamazsa kayıtlar ve seçilen yönetici yine görünür", async () => {
+    vi.mocked(loadAdmins).mockResolvedValue({ status: "unavailable" });
+    await open({ logs: page([]), query: { yonetici: DENIZ } });
+
+    expect(options()).toEqual(["Bütün yöneticiler", "Sen", "Yönetici a1000000"]);
+    expect(screen.getByText(/Seçtiğin süzgeçlere uyan kayıt yok/)).toBeDefined();
+    const clear = screen.getByRole("link", { name: "Süzgeçleri temizle" });
+    expect(clear.getAttribute("href")).toBe("/islemler");
+  });
+
+  // Servis bozuk kimliğe 422 döner. Sayfa onu bozuk imleç sanıp durmadan yeniden açılırdı.
+  test("bozuk kimlik yok sayılır", async () => {
+    const asked = await open({ logs: page([auditLog()]), query: { yonetici: "deniz" } });
+
+    expect(asked.get("actor_user_id")).toBeNull();
+    expect(box().value).toBe("");
+  });
+
+  test("tek konusu olan sekmede de yönetici seçilir", async () => {
+    let asked = "";
+    servers.service = (request: Request) => {
+      asked = new URL(request.url).pathname + new URL(request.url).search;
+      return page([])();
+    };
+    const query = { sekme: "yuklemeler", yonetici: DENIZ };
+    render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+    expect(asked).toBe(`/v1/admin/media-jobs/audit-logs?limit=50&actor_user_id=${DENIZ}`);
+    expect(box().value).toBe(DENIZ);
+    expect(screen.queryByLabelText("Konu")).toBeNull();
+  });
 });
 
 test("yönetici işlemleri kendi konusuyla süzülür", async () => {

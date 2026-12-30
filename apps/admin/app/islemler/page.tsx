@@ -14,6 +14,8 @@ import { Panel } from "@/components/panel";
 import { Tabs } from "@/components/tabs";
 import { addressOf } from "@/lib/address";
 import { loadAdmin } from "@/lib/admin";
+import { loadAdmins } from "@/lib/admins";
+import { actorChoices, readActor } from "@/lib/audit-actors";
 import {
   type AuditQuery,
   loadActorNames,
@@ -54,7 +56,7 @@ const TABS = [
     topics: ACCOUNT_TOPICS,
   },
   { key: "sikayetler", source: "chat", name: "Şikâyetler ve mesajlar", topics: CHAT_TOPICS },
-  // Bu serviste şimdilik tek konu var, süzgeci yok.
+  // Bu serviste şimdilik tek konu var, konu kutusu yok.
   { key: "yuklemeler", source: "media-jobs", name: "Görsel yükleme", topics: [] },
 ] as const;
 const SERVICES = {
@@ -64,7 +66,9 @@ const SERVICES = {
   chat: "Sohbet",
   "media-jobs": "Görsel",
 };
-const hrefOf = ({ key }: { key: string | null }) => (key ? `${HREF}?sekme=${key}` : HREF);
+// Seçilen yönetici bütün sekmelerde geçerlidir. Konular sekmeye özeldir, onlar taşınmaz.
+const hrefOf = ({ key }: { key: string | null }, actor?: string) =>
+  addressOf(HREF, { ...(key && { sekme: key }), ...(actor && { yonetici: actor }) });
 
 export default async function Page({ searchParams }: PageProps<"/islemler">) {
   const admin = await loadAdmin();
@@ -76,14 +80,20 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
   const { source, topics } = current;
   const tab: Record<string, string> = current.key ? { sekme: current.key } : {};
   const tabHref = hrefOf(current);
+  const actor = readActor(query.yonetici);
   const topic = chosenIn<{ key: string }>(topics, query.konu);
   const chosen = readOptionalRange(query, today);
-  const top = (
+  // Liste okunamazsa kutuda yalnızca sayfadaki kayıtları yapanlar olur.
+  const adminsLoading = loadAdmins(admin.client);
+  const topOf = (people: { key: string; name: string }[]) => (
     <>
       <Tabs
         name="Kayıt türü"
-        current={tabHref}
-        items={TABS.map((item) => ({ href: hrefOf(item), name: item.name }))}
+        current={hrefOf(current, actor)}
+        items={TABS.map((item) => ({
+          href: hrefOf(item, actor),
+          name: item.name,
+        }))}
       />
       <ListFilter
         href={HREF}
@@ -91,8 +101,8 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
         today={today}
         chosen={chosen}
         kept={tab}
-        choices={
-          topics.length > 0
+        choices={[
+          ...(topics.length > 0
             ? [
                 {
                   name: "konu",
@@ -102,15 +112,28 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
                   options: topics,
                 },
               ]
-            : undefined
-        }
+            : []),
+          {
+            name: "yonetici",
+            label: "Yönetici",
+            all: "Bütün yöneticiler",
+            value: actor,
+            options: people,
+          },
+        ]}
       />
     </>
   );
+  const choicesFor = async (logs: AuditLog[], names: Map<string, string>) => {
+    const listed = await adminsLoading;
+    const admins = listed.status === "ready" ? listed.admins : [];
+    return actorChoices({ admins, logs, names, selfId: admin.userId, chosen: actor });
+  };
   if (chosen && "error" in chosen) {
+    const people = await choicesFor([], new Map());
     return (
       <Panel current={HREF} title={TITLE} description={DESCRIPTION}>
-        {top}
+        {topOf(people)}
       </Panel>
     );
   }
@@ -118,11 +141,12 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
   const filters = {
     ...(chosen && rangeParams(chosen)),
     ...(topic && { konu: topic.key }),
+    ...(actor && { yonetici: actor }),
   };
   const address = (extra: Record<string, string> = {}) =>
     addressOf(HREF, { ...tab, ...filters, ...extra });
   const cursor = typeof query.imlec === "string" ? query.imlec : undefined;
-  const wanted = queryOf(source, query.konu, chosen?.range);
+  const wanted = { ...queryOf(source, query.konu, chosen?.range), actor };
   const loading = loadAuditLogs(admin.client, wanted, cursor);
   // Üyelerin adı kayıtlara bakılarak, modellerin adı kayıtlarla aynı anda okunur.
   const modelsLoading = source === "model" ? loadModelTargets(admin.client) : null;
@@ -144,10 +168,11 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
     loadActorNames(admin.client, loaded.logs, admin.userId),
     source === "billing" ? loadCreditRate(admin.client) : null,
   ]);
+  const people = await choicesFor(loaded.logs, actors);
   const isFiltered = Object.keys(filters).length > 0;
   return (
     <Panel current={HREF} title={TITLE} description={DESCRIPTION}>
-      {top}
+      {topOf(people)}
       {isFiltered && loaded.logs.length === 0 ? (
         <NothingFound clearHref={tabHref} />
       ) : (
