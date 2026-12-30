@@ -12,6 +12,7 @@ on:
       - "infra/keycloak/**"
       - "scripts/keycloak_admin.py"
       - "services/account/account_service/adapters/keycloak.py"
+      - "services/account/account_service/adapters/user_directory.py"
       - "tests/keycloak/**"
       - "tests/support/keycloak_server.py"
       - "tests/support/login_browser.py"

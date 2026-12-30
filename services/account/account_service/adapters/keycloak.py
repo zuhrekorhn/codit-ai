@@ -27,7 +27,8 @@ logger = logging.getLogger(__name__)
 # Servis adından farklı, çünkü Keycloak her realm'de "account" adlı bir istemciyi kendisi açar.
 CLIENT_ID = "account-service"
 ADMIN_ROLE = "admin"
-_USERS = "/admin/realms/codit/users"
+_REALM = "/admin/realms/codit"
+_USERS = f"{_REALM}/users"
 
 # Keycloak güncellemede bu alanları da ister, yoksa isteği reddeder. "enabled" bilerek yok:
 # gönderilseydi yanlış paroladan geçici olarak kilitlenmiş hesabın kilidi açılırdı.
@@ -100,6 +101,37 @@ class KeycloakIdentityProvider:
             # Kapatma yarıda kaldıysa eski oturumlar duruyor. Giriş açılınca geri gelmesinler.
             await self._request("POST", f"{path}/logout", missing_ok=True)
             await self._request("PUT", path, _kept(user) | opened, missing_ok=True)
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+
+    async def reset_credentials(self, subject: str) -> None:
+        try:
+            await self._delete_credentials(subject, "password")
+            # Açık oturumu olan biri, telefon silinince hemen kendi telefonunu tanıtabilirdi.
+            await self._request("POST", f"{_user_path(subject)}/logout")
+            await self._delete_credentials(subject, "otp")
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+
+    async def has_phone(self, subject: str) -> bool:
+        try:
+            return bool(await self._credentials(subject, "otp"))
+        except ServiceUnavailableError as error:
+            raise IdentityProviderUnavailableError from error
+
+    async def _credentials(self, subject: str, kind: str) -> list[str]:
+        found = (await self._request("GET", f"{_user_path(subject)}/credentials")).json()
+        return [credential["id"] for credential in found if credential["type"] == kind]
+
+    async def _delete_credentials(self, subject: str, kind: str) -> None:
+        for credential_id in await self._credentials(subject, kind):
+            path = f"{_user_path(subject)}/credentials/{credential_id}"
+            await self._request("DELETE", path, missing_ok=True)
+
+    async def give_admin_role(self, subject: str) -> None:
+        try:
+            role = (await self._request("GET", f"{_REALM}/roles/{ADMIN_ROLE}")).json()
+            await self._request("POST", f"{_user_path(subject)}/role-mappings/realm", [role])
         except ServiceUnavailableError as error:
             raise IdentityProviderUnavailableError from error
 
