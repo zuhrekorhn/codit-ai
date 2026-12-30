@@ -28,6 +28,8 @@ uv run python -c "import secrets; print(secrets.token_urlsafe(24))"
 
 Dosya deposunun iki anahtarı (`MEDIA_JOBS_STORAGE_ACCESS_KEY`, `MEDIA_JOBS_STORAGE_SECRET_KEY`) 21 Aralık 2026'da eklendi. Daha önce oluşturulmuş bir `.env`'de bu satırlar yok. Onları `.env.example`'dan kopyala ve değerlerini aşağıdaki "Dosya deposu" bölümündeki komutla üret. Yoksa `docker compose up` eksik değeri yazıp durur.
 
+Altı `*_APP_DB_PASSWORD` satırı da 30 Aralık 2026'da eklendi. Eski bir `.env`'e nasıl ekleneceği aşağıdaki "Az yetkili ikinci kullanıcı" bölümünde.
+
 ## PostgreSQL
 
 Her iş servisinin kendi veritabanı ve o veritabanının sahibi olan kendi kullanıcısı var. Veritabanı ile kullanıcının adı aynıdır: `account`, `chat`, `model`, `billing`, `usage` ve `media_jobs`. Veritabanı adında tire kullanılamadığı için `media-jobs` servisinin veritabanı `media_jobs` adını taşır. Keycloak ve LiteLLM de verisini aynı kuralla kendi `keycloak` ve `litellm` veritabanında tutar.
@@ -44,13 +46,28 @@ Sonra `.env`'deki `CHAT_DB_PASSWORD` değerini de aynı parolayla güncelle. Yö
 
 Redis parolasını `.env`'de değiştirip `docker compose up -d` çalıştırmak yeterli. Redis parolayı her açılışta yeniden okur.
 
-Bağlantı bilgileri:
+### Az yetkili ikinci kullanıcı
+
+Her iş servisinin bir de az yetkili kullanıcısı var. Adı veritabanının adına `_app` eklenerek oluşur, ör. `chat_app`. Bu kullanıcı satır okur, ekler, değiştirir ve siler. Tablo yapısını değiştiremez. Denetim kaydında (`tbl_audit_logs`) yalnızca okur ve ekler, kaydın tarihini de kendisi seçemez. Veritabanının sahibi ise tabloyu koruyan tetikleyicileri kapatabilir. Servisler şimdilik sahip kullanıcıyla bağlanıyor, onları #1105'te yeni kullanıcıya geçireceğim.
+
+Kullanıcıları `infra/postgres/init/02-app-roles.sh` betiği açar. Boş kurulumda kendiliğinden çalışır. Dolu bir veritabanında önce `.env`'e `*_APP_DB_PASSWORD` satırlarını ekle, sonra sırayla şunları çalıştır:
+
+```
+docker compose up -d --wait postgres
+docker compose exec postgres bash /docker-entrypoint-initdb.d/02-app-roles.sh
+docker compose --profile apps up -d
+```
+
+İlk komut PostgreSQL'i yeni ayarlarla yeniden açar, veriler durur. Son komut `migrate` adımlarını yeniden çalıştırır, izinleri onlar verir. Kullanıcı henüz yoksa `migrate` log'a `migrations.app_role_missing` yazıp devam eder. Betiği tekrar çalıştırmak zararsızdır. Bu kullanıcıların parolasını değiştirmek için de `.env`'i güncelleyip ilk iki komutu çalıştırmak yeter.
+
+### Bağlantı bilgileri
 
 | | Değer |
 |---|---|
 | Adres | `127.0.0.1:5432` |
 | Yönetici | `postgres`, parolası `POSTGRES_PASSWORD` |
-| Servis kullanıcısı | servisin adı, parolası `<SERVİS>_DB_PASSWORD` |
+| Sahip kullanıcı | servisin adı, parolası `<SERVİS>_DB_PASSWORD` |
+| Az yetkili kullanıcı | `<servis>_app`, parolası `<SERVİS>_APP_DB_PASSWORD` |
 
 Tabloları ve satırları görmek için VS Code'daki PostgreSQL eklentisini (`ms-ossdata.vscode-pgsql`) kullanıyorum. Eklenti, projenin önerilen eklentileri arasında. Yeni bağlantı açarken sunucu `127.0.0.1`, port `5432`, kullanıcı `postgres` ve parola `.env`'deki `POSTGRES_PASSWORD` olur. Bu bağlantıda bütün veritabanları görünür.
 
