@@ -302,7 +302,7 @@ Kullanım sayıları `usage`'da kalır, çünkü içinde mesaj yoktur.
 | 4 | Girmediyse Keycloak'ın sayfasında parolasını yeniden yazar ve silme ekranına döner. Ekran hesabın henüz silinmediğini söyler, düğmeye bir kez daha basar. | Açık kalmış bir bilgisayarda başkası hesabı silemesin diye parola istenir. |
 | 5 | Açılış sayfasında "Hesabın silindi ve oturumun kapandı." yazısını görür. | Aşağıdaki tablo başlar. |
 
-**Bir şey ters giderse:** Parolası doğrulanmazsa ya da silme başarısız olursa ekran nedenini söyler. Hesap durur, Ayşe yeniden deneyebilir.
+**Bir şey ters giderse:** Parolası doğrulanmazsa ya da silme başarısız olursa ekran nedenini söyler. Hesap durur, Ayşe yeniden deneyebilir. Ayşe panelin tek yöneticisiyse hesabını silemez, ekran önce başka birini yönetici yapmasını söyler.
 
 ### Sildikten sonra
 
@@ -381,6 +381,8 @@ Bu akışta Ayşe yönetici, Mehmet sistemi kötüye kullanan bir üye.
 | 2 | Üç nedenden birini seçip onaylar. | `account` engeli ve kimin koyduğunu kaydeder. Sonra Mehmet'in Keycloak'taki girişini ve oturumlarını kapatır. |
 | 3 | Mehmet'in adının yanında, üye listesinde de "Engelli" yazısını görür. İşlem geçmişinin "Kullanıcılar" sekmesinde kaydı bulur. | Mehmet'in sohbetleri ve kredisi yerinde durur. |
 | 4 | İsterse "Engeli kaldır" düğmesine basar. | Mehmet yeniden giriş yapabilir. |
+
+**Mehmet yöneticiyse:** Engellenmez. Ayşe önce yönetici yetkisinin kaldırılması gerektiğini okur.
 
 **Mehmet ne yaşar:** Açık sayfası en geç 5 dakika içinde çalışmaz olur. Giriş yapmak isteyince hesabının kapalı olduğunu okur. Engellenme nedeni ona gösterilmez.
 

@@ -40,6 +40,9 @@ export async function POST(request: Request) {
       await saved.save();
       return goTo(url, headers);
     }
+    if (error?.code === "last_admin") {
+      return goTo(`${config.appUrl()}${SCREEN}?silme=son-yonetici`, headers);
+    }
     if (error) throw new ProblemError(error.code);
   } catch (error) {
     logError("account_delete_failed", error);

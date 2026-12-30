@@ -7,6 +7,7 @@ Testler kendi geçici Keycloak'ını açar, yereldekine dokunmaz. Açılış yar
 yalnızca istenince çalışırlar (tests/keycloak/README.md).
 """
 
+import asyncio
 import contextlib
 import os
 import subprocess
@@ -15,6 +16,7 @@ from collections.abc import Iterator
 
 import httpx2
 import pytest
+from account_service.adapters.keycloak import open_identity_provider
 from keycloak_admin import (
     Keycloak,
     grant_admin,
@@ -38,7 +40,7 @@ from keycloak_server import (
     realm_file,
     wait_until_ready,
 )
-from login_browser import LoginBrowser, claims_of, phone_code
+from login_browser import CLIENT_SECRET, LoginBrowser, claims_of, phone_code
 
 pytestmark = pytest.mark.skipif(
     os.environ.get("KEYCLOAK_LOGIN_TESTS") != "1",
@@ -387,6 +389,23 @@ def test_account_yoneticileri_okur_ama_realmi_degistiremez(server: Server) -> No
         settings = account.get("").raise_for_status().json()
         assert account.put("", json=settings).status_code == 403
         assert account.get("/clients").status_code == 403
+
+
+def test_hesabini_silen_yoneticinin_rolu_alinir(server: Server) -> None:
+    user_id = server.user_id(MEMBER)
+    role = server.admin.call("GET", "/roles/admin")
+    server.admin.call("POST", f"/users/{user_id}/role-mappings/realm", [role])
+    assert _admins(server) == [ADMIN, MEMBER]
+
+    async def remove_twice() -> None:
+        async with open_identity_provider(server.url, CLIENT_SECRET) as identities:
+            await identities.remove_admin_role(user_id)
+            # account-worker aynı işi yeniden deneyebilir.
+            await identities.remove_admin_role(user_id)
+
+    asyncio.run(remove_twice())
+
+    assert _admins(server) == [ADMIN]
 
 
 # Güncelleme betiği ve yerel betikler

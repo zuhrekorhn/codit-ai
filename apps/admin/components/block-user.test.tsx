@@ -80,6 +80,7 @@ test("giriş sistemi cevap vermezse sonra uygulanacağı yazar", async () => {
 
 test.each([
   [409, "account_deleted", /hesabını silmiş/],
+  [409, "user_is_admin", /önce yönetici yetkisinin kaldırılması/],
   [409, "cannot_block_self", /Kendi hesabını engelleyemezsin/],
   [403, "forbidden", /yetkisi yok/],
   [503, "unavailable", /işlem yapılmış olabilir/],

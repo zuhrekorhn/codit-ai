@@ -5,7 +5,7 @@ import Link from "next/link";
 import { Alert } from "@codit/ui/components/alert";
 import { Button } from "@codit/ui/components/button";
 
-export type Notice = "verified" | "login_failed" | "delete_failed" | null;
+export type Notice = "verified" | "login_failed" | "delete_failed" | "last_admin" | null;
 
 type Props = { name: string; notice: Notice };
 
@@ -55,6 +55,13 @@ function NoticeText({ notice }: { notice: Notice }) {
       return <Alert>Parolan doğrulanamadı, hesabın silinmedi. Yeniden dener misin?</Alert>;
     case "delete_failed":
       return <Alert>Hesabın silinemedi. Biraz sonra yeniden dener misin?</Alert>;
+    case "last_admin":
+      return (
+        <Alert>
+          Yönetim panelinin tek yöneticisi sensin, bu yüzden hesabın silinmedi. Önce başka birini
+          yönetici yapmalısın.
+        </Alert>
+      );
     case null:
       return (
         <p className="text-sm text-muted-foreground">

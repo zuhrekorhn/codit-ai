@@ -16,6 +16,7 @@ from codit_platform.ready import ready_router
 from codit_platform.telemetry import configure_telemetry
 from fastapi import FastAPI
 
+from account_service.adapters.admin_lock import SqlAdminLock
 from account_service.adapters.blocks import SqlUserBlocks
 from account_service.adapters.consents import SqlConsentRepository
 from account_service.adapters.deletions import SqlAccountDeletions
@@ -44,6 +45,7 @@ from account_service.application.block_user import ApplyBlocks, BlockUser
 from account_service.application.browse_users import BrowseUsers
 from account_service.application.check_signup import CheckSignup
 from account_service.application.consents import ImportSignupConsents, ListConsents, RecordConsents
+from account_service.application.current_admins import CurrentAdmins
 from account_service.application.delete_account import CloseIdentities, DeleteAccount
 from account_service.application.get_profile import GetProfile
 from account_service.application.list_admins import ListAdmins
@@ -123,16 +125,24 @@ def create_app(
         CheckSignup(signup_settings, identities, SqlRejectedSignups(engine)),
     )
     deletions = SqlAccountDeletions(engine)
-    delete_account = DeleteAccount(profiles, deletions, CloseIdentities(deletions, identities))
+    user_list = SqlUserList(engine)
+    current_admins = CurrentAdmins(directory, user_list)
+    delete_account = DeleteAccount(
+        profiles,
+        deletions,
+        CloseIdentities(deletions, identities),
+        current_admins,
+        SqlAdminLock(engine),
+    )
     app.include_router(me_router(open_profile, get_profile, list_consents, delete_account))
     app.include_router(
         consents_router(get_profile, list_consents, RecordConsents(consents, policy, identities))
     )
-    user_list = SqlUserList(engine)
     app.include_router(admin_users_router(BrowseUsers(user_list, directory)))
     app.include_router(admin_admins_router(ListAdmins(directory, user_list)))
     blocks = SqlUserBlocks(engine)
-    app.include_router(admin_blocks_router(BlockUser(blocks, ApplyBlocks(blocks, identities))))
+    block_user = BlockUser(blocks, ApplyBlocks(blocks, identities), current_admins)
+    app.include_router(admin_blocks_router(block_user))
     app.include_router(
         audit_logs_router(
             engine,

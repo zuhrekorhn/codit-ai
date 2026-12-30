@@ -1,6 +1,6 @@
 """Panelin yöneticileri. Gerçek hali adapters/user_directory.py'de (Keycloak)."""
 
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
@@ -14,6 +14,15 @@ class DirectoryAdmin:
     email: str | None
     has_phone: bool
     is_enabled: bool
+
+
+class AdminRoles(Protocol):
+    async def admin_subjects(self) -> Mapping[str, bool]:
+        """Admin rolü olanların Keycloak kimliği ve hesabının orada açık olup olmadığı.
+
+        Okunamazsa DirectoryUnavailableError verir.
+        """
+        ...
 
 
 class AdminDirectory(Protocol):
