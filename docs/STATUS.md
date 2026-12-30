@@ -521,6 +521,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Bir yöneticinin yetkisini kaldıran ucu yazdım (#1075, PR #1086). Kişinin rolü alınıyor ve oturumları kapanıyor, site üyeliği sürüyor. Kimse kendi yetkisini kaldıramıyor ve aynı anda yalnızca bir yönetici işlemi yürüyor. İşlemi, Keycloak'a yazmadan önce işlem geçmişine kaydediyorum. Panel oturumunun kapandığını gerçek Keycloak'ta denedim. Paneldeki düğmesi #1077'de gelecek.
 - Bir üyeyi yönetici yapan ve telefonunu kaybeden yöneticinin telefonunu sıfırlayan uçları yazdım (#1076, PR #1087). İkisi de önce kişinin parolasını, oturumlarını ve telefonlarını siliyor, ekleme yetkiyi en son veriyor. Kişi yeni parolasını e-postasıyla koyuyor. İşlem yarıda kalırsa istek yeniden gönderilebiliyor. Gerçek Keycloak'ta bir üyeyi yönetici yapıp yeni parolası ve telefonuyla panele girdim.
 - Yöneticiler sayfasına ekleme, yetki kaldırma ve telefon sıfırlama düğmelerini koydum (#1077, PR #1088). Her biri önce onay istiyor. İşlem geçmişinde artık yöneticinin adı yazıyor ve yönetici işlemleri Türkçe görünüyor. Ekranı sahte bir servisle tarayıcıda denedim. Bununla #305'in yedi PR'ı da bitti ve işi kapattım.
+- Günlük harcama sınırları o arada değiştiyse artık üstlerine yazılmıyor (#1079, PR #1089). Uç 409 `spending_limits_changed` dönüyor, panel de kutulara yeni değerleri getiriyor. Gerçek PostgreSQL'e aynı anda sekiz değişiklik gönderdim, yalnızca biri geçti.
 
 ## Sıradaki adım
 
@@ -528,7 +529,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-Yöneticiler sayfası (#305) bitti. İşlem geçmişini yöneticiye göre süzmenin (#1078, PR #1090) ve günlük sınırlarda aynı anda yapılan değişikliğin (#1079, PR #1089) PR'ları açık. Sonra kullanıcı raporu indirme kaydı (#1080) ve Sistem sağlığı sayfası (#341) geliyor. Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
+Yöneticiler sayfası (#305) bitti. İşlem geçmişini yöneticiye göre süzmenin PR'ı açık (#1078, PR #1090). Sonra kullanıcı raporu indirme kaydı (#1080) ve Sistem sağlığı sayfası (#341) geliyor. Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
 
 Sunucudan önce yerelde yapacaklarım şu sırayla:
 
