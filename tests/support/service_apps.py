@@ -82,6 +82,15 @@ def _usage_app() -> FastAPI:
         UsageApiSettings.model_validate(
             {
                 "USAGE_DATABASE_URL": "postgresql+psycopg://yok@127.0.0.1/yok",
+                "ACCOUNT_URL": "http://127.0.0.1:1",
+                "CHAT_URL": "http://127.0.0.1:1",
+                "MODEL_URL": "http://127.0.0.1:1",
+                "BILLING_URL": "http://127.0.0.1:1",
+                "USAGE_URL": "http://127.0.0.1:1",
+                "MEDIA_JOBS_URL": "http://127.0.0.1:1",
+                "LITELLM_URL": "http://127.0.0.1:1",
+                "RABBITMQ_METRICS_URL": "http://127.0.0.1:1",
+                "KEYCLOAK_HEALTH_URL": "http://127.0.0.1:1",
                 "KEYCLOAK_URL": "http://127.0.0.1:1",
                 "KEYCLOAK_ISSUER": "http://127.0.0.1:1/realms/codit",
             }

@@ -395,6 +395,17 @@ services:
       # ise KC_HOSTNAME ile aynıdır.
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ISSUER: http://127.0.0.1:8080/realms/codit
+      # Panelin Sistem sağlığı sayfası için durumlarını sorduğu parçalar (ADR 0023). RabbitMQ'nun
+      # ölçüm portu ve Keycloak'ın sağlık portu parola istemez, ikisi de bilgisayara açık değildir.
+      ACCOUNT_URL: http://account:8000
+      CHAT_URL: http://chat:8000
+      MODEL_URL: http://model:8000
+      BILLING_URL: http://billing:8000
+      USAGE_URL: http://usage:8000
+      MEDIA_JOBS_URL: http://media-jobs:8000
+      LITELLM_URL: http://litellm:4000
+      RABBITMQ_METRICS_URL: http://rabbitmq:15692
+      KEYCLOAK_HEALTH_URL: http://keycloak:9000
     restart: unless-stopped
 
   # usage'ın arka plan süreci. usage.events kuyruğunu dinler, biten her cevabın token sayısını

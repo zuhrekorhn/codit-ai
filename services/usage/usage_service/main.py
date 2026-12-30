@@ -16,16 +16,19 @@ from fastapi import FastAPI
 
 from usage_service.adapters.key_reports import SqlKeyReports
 from usage_service.adapters.performance_reports import SqlPerformanceReports
+from usage_service.adapters.system_probes import HttpSystemProbes, ProbeUrls
 from usage_service.adapters.trial_reports import SqlTrialReports
 from usage_service.adapters.usage_reports import SqlUsageReports
 from usage_service.adapters.usage_requests import SqlUsageRequests
 from usage_service.adapters.workspace_reports import SqlWorkspaceReports
 from usage_service.api.key_usage import key_usage_router
 from usage_service.api.performance import performance_router
+from usage_service.api.system_health import system_health_router
 from usage_service.api.trial_usage import trial_usage_router
 from usage_service.api.usage_reports import usage_reports_router
 from usage_service.api.usage_requests import usage_requests_router
 from usage_service.api.workspace_usage import workspace_usage_router
+from usage_service.application.check_system_health import CheckSystemHealth
 from usage_service.application.list_key_usage import ListKeyUsage
 from usage_service.application.list_requests import ListRequests
 from usage_service.application.list_trial_usage import ListTrialUsage
@@ -39,11 +42,13 @@ def create_app(settings: UsageApiSettings) -> FastAPI:
     """Uygulamayı verilen ayarlarla kurar. Veritabanına ilk istekte bağlanır."""
     engine = create_engine(settings.database_url.get_secret_value())
     keycloak = ServiceClient("keycloak", str(settings.keycloak_url))
+    probes = HttpSystemProbes(_probe_urls(settings))
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         yield
         await keycloak.aclose()
+        await probes.aclose()
         await engine.dispose()
 
     app = FastAPI(title="usage", lifespan=lifespan)
@@ -56,9 +61,26 @@ def create_app(settings: UsageApiSettings) -> FastAPI:
     app.include_router(key_usage_router(ListKeyUsage(SqlKeyReports(engine))))
     app.include_router(performance_router(MeasurePerformance(SqlPerformanceReports(engine))))
     app.include_router(workspace_usage_router(ListWorkspaceUsage(SqlWorkspaceReports(engine))))
+    app.include_router(system_health_router(CheckSystemHealth(probes)))
     add_problem_handlers(app)
     add_auth(app, TokenVerifier(keycloak, issuer=settings.keycloak_issuer))
     return app
+
+
+def _probe_urls(settings: UsageApiSettings) -> ProbeUrls:
+    return ProbeUrls(
+        services={
+            "account": str(settings.account_url),
+            "chat": str(settings.chat_url),
+            "model": str(settings.model_url),
+            "billing": str(settings.billing_url),
+            "usage": str(settings.usage_url),
+            "media-jobs": str(settings.media_jobs_url),
+        },
+        rabbitmq=str(settings.rabbitmq_metrics_url),
+        litellm=str(settings.litellm_url),
+        keycloak=str(settings.keycloak_health_url),
+    )
 
 
 def app_from_env() -> FastAPI:
