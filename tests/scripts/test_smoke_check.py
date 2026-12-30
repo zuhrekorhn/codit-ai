@@ -42,8 +42,10 @@ def test_saglikli_ve_basariyla_kapanan_parcalar_sorun_sayilmaz() -> None:
         _container("chat-migrate", "exited"),
         _container("rabbitmq-setup", "exited"),
         _container("model-seed", "exited"),
+        _container("litellm-keys", "exited"),
     ]
-    expected = ["chat", "chat-worker", "chat-migrate", "rabbitmq-setup", "model-seed"]
+    one_shot = ["chat-migrate", "rabbitmq-setup", "model-seed", "litellm-keys"]
+    expected = ["chat", "chat-worker", *one_shot]
 
     assert smoke_check.container_problems(containers, expected) == []
 

@@ -80,7 +80,7 @@ Ad kuralı olunca kısıtlara elle ad vermem gerekmiyor. Örneğin `tbl_conversa
 
 Tabloları Alembic kurar. Migration uygulama açılırken değil, ayrı bir komutla çalışır. Her servisin `migrations/env.py` dosyası yalnızca `codit_platform.migrations.run_migrations` fonksiyonunu çağırır. Bu fonksiyon veritabanına normal (async olmayan) bağlanır ve henüz uygulanmamış migration'ları sırayla uygular. Her migration kendi transaction'ında çalışır. Biri hata verirse öncekiler kalır. Hata düzeltilip komut tekrar çalıştırılınca kaldığı yerden devam eder. Örnek kurulum `services/chat` klasöründe, komutlar `services/chat/README.md` dosyasında.
 
-`run_migrations` işini bitirince servisin az yetkili kullanıcısına (`app_role`, ör. `chat_app`) izinlerini verir. Yeni bir tablo ekleyen migration'da ayrıca izin yazmak gerekmez. Kullanıcı bütün tablolarda satır okur ve yazar. Denetim kaydında yalnızca okur ve ekler, `alembic_version` tablosuna hiç dokunamaz. Kullanıcı henüz açılmamışsa log'a `migrations.app_role_missing` yazılır. Kullanıcıların nasıl açıldığı [infra/README.md](../../infra/README.md#az-yetkili-ikinci-kullanıcı) dosyasında.
+`run_migrations` işini bitirince servisin az yetkili kullanıcısına (`app_role`, ör. `chat_app`) izinlerini verir. Yeni bir tablo ekleyen migration'da ayrıca izin yazmak gerekmez. Kullanıcı bütün tablolarda satır okur ve yazar. Denetim kaydında yalnızca okur ve ekler, `alembic_version` tablosuna hiç dokunamaz. Kullanıcı henüz açılmamışsa komut hata verip durur. Yönetici kullanıcıyla çalışan testlerde ise log'a yalnızca `migrations.app_role_missing` yazılır. Kullanıcıların nasıl açıldığı [infra/README.md](../../infra/README.md#az-yetkili-ikinci-kullanıcı) dosyasında.
 
 ## Hata cevapları
 

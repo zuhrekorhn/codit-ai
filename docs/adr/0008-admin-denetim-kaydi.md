@@ -62,7 +62,8 @@ Doğrudan Keycloak'ın yönetim ekranında ya da sunucudaki betikle yapılan iş
 - Artı: hiçbir değişiklik kayıtsız kalmaz, çünkü kayıt ile değişiklik birlikte yazılır.
 - Artı: "her servis yalnızca kendi veritabanına erişir" kuralı bozulmaz, yeni servis gerekmez.
 - Eksi: kayıtlar servislere dağılır. Bütün kayıtları tek listede görmek için admin panelin birkaç servise sorması gerekir.
-- Eksi: servisin veritabanı kullanıcısı tablonun sahibi olduğu için tetikleyicileri kapatabilir. Tetikleyiciler yanlışlıkla yapılan değişikliğe karşı korur, kasıtlı bir müdahaleye karşı korumaz. Yayından önce kayıt tablosuna yalnızca ekleme izni olan ayrı bir veritabanı kullanıcısıyla yazmayı yeniden değerlendireceğim.
+- Eksi: servisin veritabanı kullanıcısı tablonun sahibi olduğu için tetikleyicileri kapatabilir. Tetikleyiciler yanlışlıkla yapılan değişikliğe karşı korur, kasıtlı bir müdahaleye karşı korumaz. *Güncelleme (2026-12-30):* Servisler artık tablonun sahibi olmayan ikinci bir kullanıcıyla bağlanıyor, ör. `chat_app` (#369). Bu kullanıcı denetim kaydını yalnızca okuyor ve ona satır ekliyor. Tetikleyicileri kapatamıyor, kaydın kimliğini ve tarihini de seçemiyor. Sahip kullanıcıyı yalnızca `migrate` adımları kullanıyor.
+- Eksi: ele geçirilen bir servis denetim kaydına sahte satır ekleyebilir ve kendi iş verisini değiştirebilir. Var olan kaydı ise bozamaz. Sunucuya ya da `.env`'e ulaşan biri iki kullanıcının parolasını da okur.
 
 ## Kişisel veri ve açık soru
 Kayıtlarda kişiler yalnızca kimlikleriyle geçiyor. Ama `account` bu kimlikleri bir kişiyle eşleştirebildiği için bu kimlikler de kişisel veri sayılıyor. Çalışma kurallarına göre kişisel veri tutan her tablonun `user.deleted` işleyicisi olmalı.

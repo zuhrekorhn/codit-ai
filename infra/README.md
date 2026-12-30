@@ -48,7 +48,7 @@ Redis parolasını `.env`'de değiştirip `docker compose up -d` çalıştırmak
 
 ### Az yetkili ikinci kullanıcı
 
-Her iş servisinin bir de az yetkili kullanıcısı var. Adı veritabanının adına `_app` eklenerek oluşur, ör. `chat_app`. Bu kullanıcı satır okur, ekler, değiştirir ve siler. Tablo yapısını değiştiremez. Denetim kaydında (`tbl_audit_logs`) yalnızca okur ve ekler, kaydın tarihini de kendisi seçemez. Veritabanının sahibi ise tabloyu koruyan tetikleyicileri kapatabilir. Servisler şimdilik sahip kullanıcıyla bağlanıyor, onları #1105'te yeni kullanıcıya geçireceğim.
+Her iş servisinin bir de az yetkili kullanıcısı var. Adı veritabanının adına `_app` eklenerek oluşur, ör. `chat_app`. Bu kullanıcı satır okur, ekler, değiştirir ve siler. Tablo yapısını değiştiremez. Denetim kaydında (`tbl_audit_logs`) yalnızca okur ve ekler, kaydın tarihini de kendisi seçemez. Veritabanının sahibi ise tabloyu koruyan tetikleyicileri kapatabilir. Bu yüzden servisler, worker'lar ve `model-seed` az yetkili kullanıcıyla bağlanır. Sahip kullanıcıyı yalnızca `migrate` adımları kullanır.
 
 Kullanıcıları `infra/postgres/init/02-app-roles.sh` betiği açar. Boş kurulumda kendiliğinden çalışır. Dolu bir veritabanında önce `.env`'e `*_APP_DB_PASSWORD` satırlarını ekle, sonra sırayla şunları çalıştır:
 
@@ -58,7 +58,11 @@ docker compose exec postgres bash /docker-entrypoint-initdb.d/02-app-roles.sh
 docker compose --profile apps up -d
 ```
 
-İlk komut PostgreSQL'i yeni ayarlarla yeniden açar, veriler durur. Son komut `migrate` adımlarını yeniden çalıştırır, izinleri onlar verir. Kullanıcı henüz yoksa `migrate` log'a `migrations.app_role_missing` yazıp devam eder. Betiği tekrar çalıştırmak zararsızdır. Bu kullanıcıların parolasını değiştirmek için de `.env`'i güncelleyip ilk iki komutu çalıştırmak yeter.
+İlk komut PostgreSQL'i yeni ayarlarla yeniden açar, veriler durur. Son komut `migrate` adımlarını yeniden çalıştırır, izinleri onlar verir. Kullanıcı henüz yoksa `migrate` hata verip durur ve çalıştırılacak komutu yazar. Servisler o zaman açılmaz. Betiği tekrar çalıştırmak zararsızdır. Bu kullanıcıların parolasını değiştirmek için de `.env`'i güncelleyip aynı üç komutu çalıştırmak yeter.
+
+Docker dışında elle açtığın bir servis `.env`'deki `*_DATABASE_URL` adresini kullanır. O adres sahip kullanıcınındır, çünkü `alembic` komutu da aynı ayarı okur ve tablo açabilmesi gerekir.
+
+Tek bir veritabanının yedeği (`pg_dump`) kullanıcıları içermez. Boş bir PostgreSQL'e dönerken önce iki betikle kullanıcıları aç, sonra yedeği yükle, en son `migrate` adımlarını çalıştır.
 
 ### Bağlantı bilgileri
 
