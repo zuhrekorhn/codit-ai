@@ -528,7 +528,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - `account-worker` ve `model-worker` hiçbir olayı dinlemediği için kapandıkları RabbitMQ'dan görünmüyordu. İkisine birer `.alive` kuyruğu açtım (#1093, PR #1098). Grafana'daki "Dinlenmeyen kuyruk" kartı da artık bu iki worker'ı gösteriyor.
 - Altı servise dışarıya kapalı bir `/status` ucu ekledim (#1094, PR #1099). Uç veritabanına ve Redis'e ulaşılıp ulaşılmadığını, gönderilmeyi bekleyen olayları söylüyor.
 - Durumu çıkaran kuralları (#1100, PR #1101) ve durumu toplayan ucu (#1095, PR #1102) yazdım. Okunamayan sayı 0 değil, bilinmiyor görünüyor. Yerelde `billing`'i ve `account-worker`'ı kapattım, uç ikisini de iki saniye içinde gösterdi. Donan bir servis cevabı 4 saniyeden fazla geciktirmedi.
-- Panele Sistem sağlığı sayfasını ekledim (#1096, PR #1103). Sayfa sorunları cümleyle yazıyor ve 15 saniyede bir yenileniyor. Sayfayı sahte bir gateway'le tarayıcıda denedim, gerçek girişle henüz açmadım. `usage`, gateway ya da Keycloak kapanırsa sayfa bunu gösteremiyor, onun için alarmları (#342) bekliyorum. Bununla #341 bitti.
+- Panele Sistem sağlığı sayfasını ekledim (#1096, PR #1103). Sayfa sorunları cümleyle yazıyor ve 15 saniyede bir yenileniyor. Sayfayı önce sahte bir gateway'le tarayıcıda denedim, sonra gerçek yönetici girişiyle açtım. `usage`, gateway ya da Keycloak kapanırsa sayfa bunu gösteremiyor, onun için alarmları (#342) bekliyorum. Bununla #341 bitti.
+- Sistem sağlığı sayfası `billing`'in işleyemediği 4 olayı gösterdi, nedenini buldum ve olayları geri taşıdım. 23 Aralık'ta `model.tried` olayını kuyruğa, `billing-worker` yenilenmeden önce bağlamışım. Eski worker olayları tanımadığı için ölü mektup kuyruğuna ayırmış. Dördü de işlendi, 23 Aralık'ın toplamına eksik kalan 0,06 cent eklendi ve ölü mektup kuyruğu boşaldı. Sunucuda aynı şey olmasın diye güncelleme sırasını #998'e, işlenemeyen olayın alarmını #342'ye madde olarak yazdım.
 
 ## Sıradaki adım
 

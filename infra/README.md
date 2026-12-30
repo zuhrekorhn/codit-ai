@@ -231,7 +231,7 @@ Grafana'da "Dashboards" altında **Olaylar ve arka plan işleri** adlı bir pano
 
 | Kart | Kırmızıysa ne olmuş | Nereye bakarım |
 |---|---|---|
-| İşlenemeyen mesaj | Bir olay beş kez denenmiş ve ölü mektup kuyruğuna düşmüş. | Worker'ın log'undaki hataya bakarım. Hatayı düzelttikten sonra mesajı asıl kuyruğuna geri taşırım. |
+| İşlenemeyen mesaj | Bir olay ölü mektup kuyruğuna düşmüş. Ya beş kez denenmiş ve işlenememiş ya da worker onu tanımadığı için hiç denenmemiş. Worker eski koddayken kuyruğa yeni bir olay türü bağlanırsa ikincisi olur. | Worker'ın log'undaki hataya bakarım. Hatayı düzelttikten sonra mesajı asıl kuyruğuna geri taşırım. |
 | En eski bekleyen olay | Servisin yazdığı bir olay 5 dakikadır kuyruğa gidemiyor. | RabbitMQ'nun açık olduğuna ve worker'ın log'unda `outbox.publish_failed` satırına bakarım. |
 | Dinlenmeyen kuyruk | Bir kuyruğu kimse okumuyor. `.alive` ile biten kuyruklar `account-worker` ve `model-worker`'ın açık olduğunu gösterir. | O servisin worker'ı çalışıyor mu diye bakarım. |
 | Relay son çalışma | Olayları taşıyan süreç 5 dakikadır başarılı bir tur yapmamış. | Worker'ı ve veritabanını kontrol ederim. |
