@@ -192,3 +192,15 @@ test("denetim ayarında yalnızca değişen alan kendi adıyla yazılır", () =>
     { label: "Yeni üyeye veriliyor", before: "Evet", after: "Hayır" },
   ]);
 });
+
+test("yarıda kalan yönetici işlemi hangi işlem olduğunu ve sonucunu söyler", () => {
+  expect(actionText("user.admin_change_failed")).toBe("Yönetici işlemi tamamlanamadı");
+  expect(changes(null, { change: "user.admin_removed", outcome: "unknown" })).toEqual([
+    { label: "İşlem", after: "Yetki kaldırma" },
+    { label: "Sonuç", after: "Bilinmiyor, Yöneticiler sayfasına bak" },
+  ]);
+  expect(changes(null, { change: "user.admin_phone_reset", outcome: "not_changed" })).toEqual([
+    { label: "İşlem", after: "Telefon sıfırlama" },
+    { label: "Sonuç", after: "Yarıda kaldı, yeniden denenebilir" },
+  ]);
+});

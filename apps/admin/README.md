@@ -222,7 +222,7 @@ Kayıtlar dört serviste durur ve her sekme birini okur. Her satırda işlemin z
 
 Bir sayfada 50 işlem var. Eski işlemlere "Daha eski işlemler" ile geçilir, yeri adresteki `imlec` değeri taşır. Bu değer bozulursa ilk sayfa açılır.
 
-Kişinin adı yerine "Sen" ya da kimliğinin başı yazar. Adlar `account` servisinde duruyor ve onları okuyan bir admin ucu henüz yok. Panelin tanımadığı bir işlem ya da alan gizlenmez, servisteki adıyla görünür. Denetim ayarının kaydında yalnızca değişen alan yazar.
+İşlemi sen yaptıysan "Sen", başka bir yönetici yaptıysa onun adı yazar. Adı okunamazsa ya da hesabını sildiyse adının yerinde kimliğinin başı yazar. Panelin tanımadığı bir işlem ya da alan gizlenmez, servisteki adıyla görünür. Denetim ayarının kaydında yalnızca değişen alan yazar.
 
 ## Yöneticiler
 
@@ -230,6 +230,9 @@ Yönetici yetkisi olan kişileri gösterir. Liste her açılışta Keycloak'tan 
 
 - Telefon sütunu, yöneticinin giriş kodu için telefonunu tanıtıp tanıtmadığını söyler. Tanıtmamış bir yöneticinin hesabında, parolasını bilen ilk kişi kendi telefonunu tanıtabilir.
 - Keycloak'ın kendi ekranından yönetici yapılmış ve siteye hiç girmemiş kişi de listededir. Bizde profili olmadığı için adından bir sayfaya gidilmez.
+- "Yönetici ekle" düğmesi bir üyeyi e-postasıyla yönetici yapar. Rol verilmeden önce kişinin parolası ve telefonu silinir. Kişi yeni parolasını giriş sayfasındaki "Parolanı mı unuttun?" bağlantısıyla koyar.
+- Satırdaki menüden yetki kaldırılır ve telefon sıfırlanır, ikisi de önce onay ister. Menü kendi satırında ve siteye hiç girmemiş kişide çıkmaz. Siteye girmemiş kişinin yetkisi Keycloak'ın ekranından kaldırılır.
+- Cevap gelmezse pencere aynı isteği yeniden göndermeyi önerir. İstek iki kez gitse de sonuç değişmez.
 - Liste okunamazsa sayfa eksik bir liste göstermez, yeniden denemeyi önerir.
 
 ## Siteden farkı

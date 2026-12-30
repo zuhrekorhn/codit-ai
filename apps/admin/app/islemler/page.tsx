@@ -16,6 +16,7 @@ import { addressOf } from "@/lib/address";
 import { loadAdmin } from "@/lib/admin";
 import {
   type AuditQuery,
+  loadActorNames,
   loadAuditLogs,
   loadBillingTargets,
   loadUserTargets,
@@ -138,8 +139,9 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
       />
     );
   }
-  const [targets, rate] = await Promise.all([
+  const [targets, actors, rate] = await Promise.all([
     modelsLoading ?? loadTargets(source, admin.client, loaded.logs),
+    loadActorNames(admin.client, loaded.logs, admin.userId),
     source === "billing" ? loadCreditRate(admin.client) : null,
   ]);
   const isFiltered = Object.keys(filters).length > 0;
@@ -149,7 +151,13 @@ export default async function Page({ searchParams }: PageProps<"/islemler">) {
       {isFiltered && loaded.logs.length === 0 ? (
         <NothingFound clearHref={tabHref} />
       ) : (
-        <AuditList logs={loaded.logs} userId={admin.userId} targets={targets} rate={rate} />
+        <AuditList
+          logs={loaded.logs}
+          userId={admin.userId}
+          actors={actors}
+          targets={targets}
+          rate={rate}
+        />
       )}
       <nav aria-label="Sayfalar" className="flex gap-2 empty:hidden">
         {cursor && (

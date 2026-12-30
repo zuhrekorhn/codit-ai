@@ -37,6 +37,10 @@ const ACTIONS: Record<string, string> = {
   "routing_rule.deleted": "Kural silindi",
   "user.blocked": "Üye engellendi",
   "user.unblocked": "Üyenin engeli kaldırıldı",
+  "user.admin_added": "Yönetici eklendi",
+  "user.admin_removed": "Yönetici yetkisi kaldırıldı",
+  "user.admin_phone_reset": "Yöneticinin telefonu sıfırlandı",
+  "user.admin_change_failed": "Yönetici işlemi tamamlanamadı",
   "trial_settings.updated": "Misafir ayarı değişti",
   "signup_settings.updated": "Üyelik ayarı değişti",
   "report.reviewed": "Şikâyete bakıldı",
@@ -58,6 +62,17 @@ const ACTIONS: Record<string, string> = {
   "eval_run.cancelled": "Soru seti durduruldu",
   "eval_reading.started": "Cevap okuması başlatıldı",
   "eval_reading.finished": "Cevap okuması bitirildi",
+};
+
+// Yarıda kalan yönetici işleminin kaydındaki değerler.
+const ADMIN_CHANGES: Record<string, string> = {
+  "user.admin_added": "Yönetici ekleme",
+  "user.admin_removed": "Yetki kaldırma",
+  "user.admin_phone_reset": "Telefon sıfırlama",
+};
+const ADMIN_OUTCOMES: Record<string, string> = {
+  not_changed: "Yarıda kaldı, yeniden denenebilir",
+  unknown: "Bilinmiyor, Yöneticiler sayfasına bak",
 };
 
 // Panelin tanımadığı işlem kaybolmaz, servisteki adıyla görünür.
@@ -171,6 +186,8 @@ const FIELDS: Record<string, { label: string; format: Format; empty?: string }> 
     label: "Neden",
     format: (reason: BlockReason) => BLOCK_REASONS[reason] ?? reason,
   },
+  change: { label: "İşlem", format: (name: string) => ADMIN_CHANGES[name] ?? name },
+  outcome: { label: "Sonuç", format: (name: string) => ADMIN_OUTCOMES[name] ?? name },
   max_cost: { label: "Üst sınır", format: usdText },
   decision_count: { label: "Karar sayısı", format: asWritten },
 };

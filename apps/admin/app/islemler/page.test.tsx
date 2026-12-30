@@ -183,6 +183,65 @@ test("tanınmayan konu yok sayılır", async () => {
   expect(screen.getByText("Henüz bir işlem yok.")).toBeDefined();
 });
 
+// Hesabını silen herkesin adı aynıdır, kısa kimliği yazmazsa ikisi karışır.
+test("işlemi yapan yöneticinin adı yazar, okunamazsa ya da silinmişse kısa kimliği", async () => {
+  const actors = ["u1", "u7", "u7", "12345678-a", "87654321-b"];
+  const asked: string[] = [];
+  servers.service = (request: Request) => {
+    const { pathname } = new URL(request.url);
+    if (pathname === LOGS) {
+      return page(actors.map((id, n) => auditLog({ id: `l${n}`, actor_user_id: id })))();
+    }
+    if (!pathname.startsWith("/v1/admin/users/")) return Response.json({ items: [] });
+    asked.push(pathname.split("/").at(-1)!);
+    if (pathname.endsWith("/u7")) {
+      return Response.json({ ...user({ display_name: "Deniz Can" }), email_available: true });
+    }
+    if (pathname.endsWith("/12345678-a")) return problem(500, "internal_error");
+    const deleted = user({
+      display_name: "Silinmiş kullanıcı",
+      deleted_at: "2026-12-01T00:00:00Z",
+    });
+    return Response.json({ ...deleted, email_available: true });
+  };
+  render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve({}) }));
+
+  expect(asked.sort()).toEqual(["12345678-a", "87654321-b", "u7"]);
+  const people = rows().map((row) => row.querySelector("time")!.nextElementSibling!.textContent);
+  expect(people).toEqual([
+    "Sen",
+    "Deniz Can",
+    "Deniz Can",
+    "Yönetici 12345678",
+    "Yönetici 87654321",
+  ]);
+});
+
+test("yönetici işlemleri kendi konusuyla süzülür", async () => {
+  const asked: string[] = [];
+  servers.service = (request: Request) => {
+    const { pathname, search } = new URL(request.url);
+    if (pathname.startsWith("/v1/admin/users/")) {
+      return Response.json({ ...user({ display_name: "Deniz Can" }), email_available: true });
+    }
+    asked.push(pathname + search);
+    return page([
+      auditLog({
+        action: "user.admin_added",
+        target_type: "user",
+        target_id: "u7",
+        before: null,
+        after: null,
+      }),
+    ])();
+  };
+  const query = { sekme: "kullanicilar", konu: "yoneticiler" };
+  render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+  expect(asked).toEqual(["/v1/admin/account/audit-logs?limit=50&topic=admins"]);
+  expect(rows()[0]!.textContent).toMatch(/Yönetici eklendi: Deniz Can/);
+});
+
 test("bozuk imleçle açılan sayfa ilk sayfaya döner", async () => {
   const opening = open({
     logs: () => problem(422, "validation_failed"),

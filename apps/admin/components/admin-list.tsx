@@ -3,21 +3,31 @@ import Link from "next/link";
 
 import type { AdminAccount } from "@codit/api-client";
 
+import { AdminActions } from "./admin-actions";
 import { Badge } from "./status-badge";
+
+const LIST_ID = "yonetici-listesi";
 
 type Props = { admins: AdminAccount[]; userId: string };
 
 export function AdminList({ admins, userId }: Props) {
   return (
-    <div className="overflow-hidden rounded-xl border bg-card text-card-foreground">
+    <div
+      id={LIST_ID}
+      tabIndex={-1}
+      className="overflow-hidden rounded-xl border bg-card text-card-foreground outline-none"
+    >
       <table className="w-full text-left text-sm">
         <thead className="border-b text-muted-foreground">
-          <tr className="[&>th]:px-4 [&>th]:py-2.5 [&>th]:font-medium">
+          <tr className="[&>th]:px-3 [&>th]:py-2.5 [&>th]:font-medium sm:[&>th]:px-4">
             <th scope="col">Ad</th>
             <th scope="col" className="hidden sm:table-cell">
               E-posta
             </th>
             <th scope="col">Telefon</th>
+            <th scope="col" className="max-sm:px-0!">
+              <span className="sr-only">İşlemler</span>
+            </th>
           </tr>
         </thead>
         <tbody className="divide-y">
@@ -38,7 +48,7 @@ export function AdminList({ admins, userId }: Props) {
 function AdminRow({ admin, isSelf }: { admin: AdminAccount; isSelf: boolean }) {
   const email = admin.email ?? "—";
   return (
-    <tr className="[&>td]:px-4 [&>td]:py-3">
+    <tr className="[&>td]:px-3 [&>td]:py-3 sm:[&>td]:px-4">
       <td>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
           {admin.user_id === null ? (
@@ -63,6 +73,11 @@ function AdminRow({ admin, isSelf }: { admin: AdminAccount; isSelf: boolean }) {
           <Badge tone="success">Tanıtılmış</Badge>
         ) : (
           <Badge tone="warning">Tanıtılmamış</Badge>
+        )}
+      </td>
+      <td className="w-0 text-right max-sm:pr-1! max-sm:pl-0!">
+        {admin.user_id !== null && !isSelf && (
+          <AdminActions admin={admin} userId={admin.user_id} listId={LIST_ID} />
         )}
       </td>
     </tr>
