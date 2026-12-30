@@ -96,6 +96,24 @@
       "arguments": {
         "x-queue-type": "quorum"
       }
+    },
+    {
+      "name": "account-worker.alive",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    },
+    {
+      "name": "model-worker.alive",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
     }
   ],
   "bindings": [

@@ -233,7 +233,7 @@ Grafana'da "Dashboards" altında **Olaylar ve arka plan işleri** adlı bir pano
 |---|---|---|
 | İşlenemeyen mesaj | Bir olay beş kez denenmiş ve ölü mektup kuyruğuna düşmüş. | Worker'ın log'undaki hataya bakarım. Hatayı düzelttikten sonra mesajı asıl kuyruğuna geri taşırım. |
 | En eski bekleyen olay | Servisin yazdığı bir olay 5 dakikadır kuyruğa gidemiyor. | RabbitMQ'nun açık olduğuna ve worker'ın log'unda `outbox.publish_failed` satırına bakarım. |
-| Dinlenmeyen kuyruk | Bir kuyruğu kimse okumuyor. | O servisin worker'ı çalışıyor mu diye bakarım. |
+| Dinlenmeyen kuyruk | Bir kuyruğu kimse okumuyor. `.alive` ile biten kuyruklar `account-worker` ve `model-worker`'ın açık olduğunu gösterir. | O servisin worker'ı çalışıyor mu diye bakarım. |
 | Relay son çalışma | Olayları taşıyan süreç 5 dakikadır başarılı bir tur yapmamış. | Worker'ı ve veritabanını kontrol ederim. |
 
 En alttaki "Defter kontrolü" satırı `billing`'in saatlik kontrolünün bulduklarını gösterir. Her sayının anlamı `services/billing/README.md` dosyasında. Worker açıldıktan sonra ilk 15 dakika "Veri yok" görünür.

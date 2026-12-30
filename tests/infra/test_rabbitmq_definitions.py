@@ -11,12 +11,15 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from account_service.worker import ALIVE_QUEUE as ACCOUNT_ALIVE
+from model_service.worker import ALIVE_QUEUE as MODEL_ALIVE
 
 ROOT = Path(__file__).resolve().parents[2]
 DEFINITIONS: dict[str, Any] = json.loads(
     (ROOT / "infra" / "rabbitmq" / "definitions.json").read_text(encoding="utf-8")
 )
-EVENT_QUEUES = [q["name"] for q in DEFINITIONS["queues"] if not q["name"].endswith(".dlq")]
+QUEUES = [q["name"] for q in DEFINITIONS["queues"]]
+EVENT_QUEUES = [name for name in QUEUES if not name.endswith((".dlq", ".alive"))]
 
 
 @pytest.mark.parametrize("queue", EVENT_QUEUES)
@@ -44,3 +47,14 @@ def test_kuyrugun_olu_mektuplari_kendi_dlqsuna_gider(queue: str) -> None:
     ]
 
     assert targets == [f"{queue}.dlq"]
+
+
+def test_kuyruk_dinlemeyen_worker_larin_alive_kuyrugu_var() -> None:
+    # Adları worker'ların kodu ve usage'ın sistem sağlığı ucu da kullanır (ADR 0023).
+    alive = {name for name in QUEUES if name.endswith(".alive")}
+
+    assert alive == {ACCOUNT_ALIVE, MODEL_ALIVE}
+
+
+def test_alive_kuyruguna_olay_gitmez() -> None:
+    assert not [b for b in DEFINITIONS["bindings"] if b["destination"].endswith(".alive")]
