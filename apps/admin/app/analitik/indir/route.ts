@@ -9,6 +9,7 @@ import { type Cell, toCsv } from "@/lib/csv";
 import { type DateRange, istanbulDay, rangeParams, readRange } from "@/lib/date-range";
 import { isFake } from "@/lib/model-text";
 import { loadModels } from "@/lib/models";
+import { recordDownload } from "@/lib/report-downloads";
 import { dayFile, modelFile, type Report, REPORTS, userFile } from "@/lib/report-files";
 import { loadPerformance, loadWorkspaceUsage } from "@/lib/usage-analytics";
 import { loadUsageSummary } from "@/lib/usage-summary";
@@ -16,7 +17,14 @@ import { readOwners } from "@/lib/workspace-owners";
 
 const PAGE = "/analitik";
 
+// Next, HEAD isteğinde de GET'i çalıştırırdı. Dosya inmeden indirme kaydı yazılırdı.
+export const HEAD = () => new Response(null, { status: 405, headers: { allow: "GET" } });
+
 export async function GET(request: NextRequest) {
+  // Başka bir sitedeki bağlantı, yöneticinin adına rapor indirip kayıt yazdıramaz.
+  if (["cross-site", "same-site"].includes(request.headers.get("sec-fetch-site") ?? "")) {
+    return goTo(PAGE);
+  }
   const admin = await loadAdmin();
   // Sayfa giriş ekranını ya da yetki uyarısını kendisi gösterir.
   if (admin.access !== "ready") return goTo(PAGE);
@@ -28,7 +36,10 @@ export async function GET(request: NextRequest) {
 
   const rows = await reportRows(admin.client, report, chosen.range);
   // Eksik okunan rapor dosyaya yazılmaz, dosyada bunu söyleyen bir uyarı olmazdı.
-  if (!rows) return goTo(addressOf(PAGE, { ...rangeParams(chosen), indirme: "olmadi" }));
+  // Adların olduğu rapor, kimin indirdiği yazılamazsa verilmez (ADR 0008).
+  const canSend =
+    rows && (report !== "kullanici" || (await recordDownload(admin.client, chosen.range)));
+  if (!canSend) return goTo(addressOf(PAGE, { ...rangeParams(chosen), indirme: "olmadi" }));
   const { from, to } = chosen.range;
   return new Response(toCsv(rows), {
     headers: {

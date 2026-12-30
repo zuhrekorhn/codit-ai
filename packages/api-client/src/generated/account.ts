@@ -187,7 +187,7 @@ export interface paths {
         };
         /**
          * Bu servisteki admin işlemlerinin kaydı (admin)
-         * @description En yeni işlem üstte. Üyeleri engelleme, engeli kaldırma, yönetici işlemleri ve ayar değişiklikleri burada görünür (ADR 0008). Bu uç yalnızca okur.
+         * @description En yeni işlem üstte. Üyeleri engelleme, engeli kaldırma, yönetici işlemleri, ayar değişiklikleri ve kullanıcı raporu indirmeleri burada görünür (ADR 0008). Bu uç yalnızca okur.
          */
         get: operations["adminListAccountAuditLogs"];
         put?: never;
@@ -281,6 +281,26 @@ export interface paths {
         get: operations["adminListWorkspaces"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/admin/account/report-downloads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Kullanıcı raporunun indirildiğini işlem geçmişine yazar (admin)
+         * @description Yalnızca admin. Raporda üyelerin adı vardır ve dosya panelin dışına çıkar. Panel bu ucu dosyayı vermeden hemen önce çağırır. 204 almazsa dosyayı vermez (ADR 0008). Her çağrı ayrı bir satır yazar, çünkü her indirme ayrı bir dosyadır.
+         */
+        post: operations["adminRecordReportDownload"];
         delete?: never;
         options?: never;
         head?: never;
@@ -509,6 +529,16 @@ export interface components {
             open_to: components["schemas"]["SignupOpenTo"];
             /** @description Tam eşleşir, alt alan adı ayrıca yazılır. open_to domains ise en az bir tane olmalıdır, yoksa 422 döner. open_to everyone iken liste saklanır ama kullanılmaz. */
             domains: string[];
+        };
+        /** @description Raporun gün aralığı. Günler Türkiye saatine göredir ve ikisi de dahildir. */
+        ReportDownload: {
+            /**
+             * Format: date
+             * @description to gününden sonra olamaz.
+             */
+            from: string;
+            /** Format: date */
+            to: string;
         };
         TrialSettings: {
             /** @description Misafir sohbeti açık mı. */
@@ -1148,8 +1178,8 @@ export interface operations {
                 to?: components["parameters"]["ToDay"];
                 /** @description Yalnızca bu yöneticinin yaptığı işlemler döner. Sistemin yaptıkları listede olmaz. */
                 actor_user_id?: components["parameters"]["ActorUserId"];
-                /** @description users üyelerle, admins yöneticilerle ilgili işlemler, settings ayar değişiklikleridir. */
-                topic?: "users" | "admins" | "settings";
+                /** @description users üyelerle, admins yöneticilerle ilgili işlemler, settings ayar değişiklikleri, reports kullanıcı raporu indirmeleridir. */
+                topic?: "users" | "admins" | "settings" | "reports";
             };
             header?: never;
             path?: never;
@@ -1342,6 +1372,31 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["AdminWorkspaceList"];
                 };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminRecordReportDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportDownload"];
+            };
+        };
+        responses: {
+            /** @description Kayıt yazıldı. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];

@@ -27,8 +27,8 @@ type Props = {
   // 1 dolar kaç kredi. Okunamadıysa null.
   rate: number | null;
 };
-// Tek satırlık ayarlar. İşlemin adı neyin değiştiğini zaten söyler.
-const SETTINGS = [
+// Tek satırlık ayarlar ve rapor. İşlemin adı neye yapıldığını zaten söyler.
+const WITHOUT_TARGET = [
   "spending_limits",
   "welcome_credit",
   "credit_rate",
@@ -36,6 +36,7 @@ const SETTINGS = [
   "signup_settings",
   "guest_settings",
   "upload_settings",
+  "user_report",
 ];
 
 export function AuditList({ logs, userId, actors, targets, rate }: Props) {
@@ -86,7 +87,7 @@ function personText(
 
 function Target({ log, targets }: { log: AuditLog; targets: Targets }) {
   const { target_type: type, target_id: id } = log;
-  if (SETTINGS.includes(type)) return null;
+  if (WITHOUT_TARGET.includes(type)) return null;
   const target = targets.get(id);
   const href = hrefOf(type, id) ?? target?.href;
   const name = nameFor(type, id) ?? target?.name ?? id;

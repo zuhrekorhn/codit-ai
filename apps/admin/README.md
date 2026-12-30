@@ -67,7 +67,7 @@ Seçilen günlerde isteklerin ne kadar sürdüğünü, neden hata verdiğini ve 
 - İstek ve hata sayıları Dashboard'un ucundan, süreler ve hata nedenleri `usage`'ın `performance` ucundan, kullanıcılar `workspaces` ucundan gelir. Biri okunamazsa sayfanın kalanı açılır.
 - "Tipik süre" ortancadır. Süre, cevabın tamamının bitmesine kadar geçen süredir. "Yavaş süre" 20 cevaptan 1'inin aştığı süredir ve ölçüm 20'den azsa yazmaz, çünkü o zaman tek bir cevabın süresi olurdu.
 - Üyelerin adını `account` bilir. Hesabını silen üyenin adı orada bir süre daha durur. Panel onu tek satırda göstermez, sayılarını "Silinmiş hesaplar" satırına ekler.
-- Satırları `lib/analytics.ts` hazırlar. Gün, model ve kullanıcı tabloları aynı satırlarla CSV olarak iner (`app/analitik/indir/route.ts`). Dosya Türkçe Excel'e göre yazılır ve formül çalıştıramaz. Veriler tam okunamazsa dosya verilmez, sayfa bunu söyler.
+- Satırları `lib/analytics.ts` hazırlar. Gün, model ve kullanıcı tabloları aynı satırlarla CSV olarak iner (`app/analitik/indir/route.ts`). Dosya Türkçe Excel'e göre yazılır ve formül çalıştıramaz. Veriler tam okunamazsa dosya verilmez, sayfa bunu söyler. Kullanıcı raporunda üyelerin adı olduğu için kimin indirdiği önce işlem geçmişine yazılır (`lib/report-downloads.ts`). Kayıt yazılamazsa o rapor inmez. Başka bir sitedeki bağlantı rapor indiremez.
 
 ## Maliyet
 

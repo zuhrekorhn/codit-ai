@@ -322,6 +322,30 @@ test("yönetici işlemleri kendi konusuyla süzülür", async () => {
   expect(rows()[0]!.textContent).toMatch(/Yönetici eklendi: Deniz Can/);
 });
 
+test("kullanıcı raporunu indirme, tarih aralığıyla görünür", async () => {
+  const asked: string[] = [];
+  servers.service = (request: Request) => {
+    const { pathname, search } = new URL(request.url);
+    asked.push(pathname + search);
+    return page([
+      auditLog({
+        action: "user_report.downloaded",
+        target_type: "user_report",
+        target_id: "1",
+        before: null,
+        after: { from: "2026-12-01", to: "2026-12-18" },
+      }),
+    ])();
+  };
+  const query = { sekme: "kullanicilar", konu: "raporlar" };
+  render(await Page({ params: Promise.resolve({}), searchParams: Promise.resolve(query) }));
+
+  expect(asked).toEqual(["/v1/admin/account/audit-logs?limit=50&topic=reports"]);
+  expect(rows()[0]!.textContent).toMatch(
+    /Kullanıcı raporu indirildiİlk gün: +1 Aralık 2026Son gün: +18 Aralık 2026/,
+  );
+});
+
 test("bozuk imleçle açılan sayfa ilk sayfaya döner", async () => {
   const opening = open({
     logs: () => problem(422, "validation_failed"),
