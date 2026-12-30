@@ -61,6 +61,10 @@ class LimitOrderError(Exception):
         self.field = field
 
 
+class LimitsChangedError(Exception):
+    """Yönetici formu doldururken başka biri sınırları değiştirmiş."""
+
+
 @dataclass(frozen=True)
 class SpendingLimits:
     """Günlük sınırlar: bütün site, ücretsiz kullanım ve bir çalışma alanının ücretsiz kullanımı.
@@ -161,6 +165,7 @@ class DayStatus:
 
     day: date
     limits: SpendingLimits
+    limits_updated_at: datetime
     total: Usage
     free: Usage
     free_guest_spent: int

@@ -228,6 +228,7 @@ export interface paths {
         /**
          * Günlük harcama sınırlarını değiştirir (admin)
          * @description Üç tutar birlikte gönderilir. max_open_answers ve workspace_share_percent gönderilmezse ya da null ise eski değerleri kalır. Değişiklik hemen geçerli olur. Sürmekte olan cevaplar kesilmez. 0, o kullanımı durdurur. Ücretsiz sınır genel sınırı, alan sınırı da ücretsiz sınırı aşamaz, aşarsa 422 validation_failed döner.
+         *     updated_at, yöneticinin gördüğü halindir. Sınırlar o arada değiştiyse 409 spending_limits_changed döner ve hiçbir şey yazılmaz. Sınırlar zaten istenen haldeyse 200 döner, tekrar gelen istek bu yüzden hata almaz.
          *     Başlangıç değerleri: genel 5 dolar, ücretsiz 2 dolar, çalışma alanı başına ücretsiz 0,10 dolar (100 kredi), aynı anda 3 cevap, günlük pay yüzde 100 (kapalı). Değişiklik denetim kaydına yazılır.
          */
         put: operations["adminSetSpendingLimits"];
@@ -654,6 +655,11 @@ export interface components {
             free_workspace_limit_cost: components["schemas"]["LimitCost"];
             max_open_answers: components["schemas"]["MaxOpenAnswers"];
             workspace_share_percent: components["schemas"]["WorkspaceSharePercent"];
+            /**
+             * Format: date-time
+             * @description Sınırların son değiştiği an. Günün harcaması bunu değiştirmez.
+             */
+            updated_at: string;
         };
         /** @description Bir çalışma alanında aynı anda sürebilecek cevap ve görsel sayısı. */
         MaxOpenAnswers: number;
@@ -1201,6 +1207,11 @@ export interface operations {
                     free_workspace_limit_cost: components["schemas"]["LimitCost"];
                     max_open_answers?: components["schemas"]["MaxOpenAnswers"] | null;
                     workspace_share_percent?: components["schemas"]["WorkspaceSharePercent"] | null;
+                    /**
+                     * Format: date-time
+                     * @description Okunan sınırların updated_at değeri. Olduğu gibi geri gönderilir, yuvarlanırsa 409 döner.
+                     */
+                    updated_at: string;
                 };
             };
         };
@@ -1216,6 +1227,15 @@ export interface operations {
             };
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
+            /** @description Sınırlar o sırada değişmiş (spending_limits_changed). */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             422: components["responses"]["ValidationFailed"];
         };
     };

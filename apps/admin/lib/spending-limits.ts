@@ -16,6 +16,7 @@ const FAILED = {
   403: "Bu hesabın yönetim paneline yetkisi yok.",
   unknown: "Servis bu değerleri kabul etmedi.",
 };
+const CHANGED = "Sınırları sen yazarken başka biri değiştirdi, hiçbir şey kaydedilmedi.";
 const UNKNOWN =
   "Sonuç alınamadı, sınırlar değişmiş olabilir. Tekrar dene ya da kapatıp sayfadaki değerlere bak.";
 
@@ -122,16 +123,32 @@ export function warningsOf(current: SpendingLimits, next: Partial<NewLimits>): s
 const stops = (limit: number | undefined, { spent_cost, reserved_cost }: SpendingLimit) =>
   limit !== undefined && spent_cost + reserved_cost >= limit;
 
-export async function saveLimits(limits: LimitsRequest): Promise<Outcome> {
+// seenAt: penceredeki sınırların değiştiği an. Metin olarak aynen geri gider, Date'e çevrilseydi
+// mikrosaniyesi kaybolurdu. O arada değişmişlerse yeni sınırlar okunup onNewLimits'e verilir.
+export async function saveLimits(
+  limits: LimitsRequest,
+  seenAt: string,
+  onNewLimits: (limits: SpendingLimits) => void,
+): Promise<Outcome> {
   try {
-    const { response } = await browserClient().PUT("/v1/admin/billing/spending-limits", {
-      body: limits,
+    const { error, response } = await browserClient().PUT("/v1/admin/billing/spending-limits", {
+      body: { ...limits, updated_at: seenAt },
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     if (response.ok) return { done: "Sınırlar değişti ve hemen geçerli oldu." };
     if (response.status >= 500) return { unknown: UNKNOWN };
+    if (error?.code === "spending_limits_changed") return await showNewLimits(onNewLimits);
     return { failure: failureOf(response.status, FAILED) };
   } catch {
     return { unknown: UNKNOWN };
   }
+}
+
+async function showNewLimits(onNewLimits: (limits: SpendingLimits) => void): Promise<Outcome> {
+  const limits = await readSpendingLimits();
+  if (limits) onNewLimits(limits);
+  const next = limits
+    ? "Kutularda artık yeni değerler var. Değişikliğini yeniden yaz."
+    : "Yeni değerler okunamadı. Pencereyi kapatıp yeniden aç.";
+  return { failure: { text: `${CHANGED} ${next}`, signedOut: false } };
 }
