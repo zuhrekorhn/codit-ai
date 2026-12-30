@@ -59,6 +59,31 @@ class AdminRoleRemoval(Protocol):
         ...
 
 
+class CredentialReset(Protocol):
+    async def reset_credentials(self, subject: str) -> None:
+        """Parolayı siler, oturumları kapatır, sonra telefonları siler. Kuralları close ile aynı.
+
+        Yarıda kalırsa hesap korumasız değil, kapalı kalır. Kişi e-postasına gelen bağlantıyla
+        yeni parola koyar.
+        """
+        ...
+
+    async def has_phone(self, subject: str) -> bool:
+        """Kişi giriş kodu için telefon tanıtmış mı? Kuralları close ile aynı."""
+        ...
+
+
+class IdentityPromotion(CredentialReset, Protocol):
+    """Yönetici yapılan üyenin kaydı."""
+
+    async def give_admin_role(self, subject: str) -> None:
+        """Yönetici yetkisi verir. Tekrar çağırmak zararsızdır.
+
+        Verilemezse IdentityProviderUnavailableError fırlatır.
+        """
+        ...
+
+
 class IdentityDemotion(AdminRoleRemoval, Protocol):
     """Yetkisi kaldırılan yöneticinin kaydı. Site üyeliği sürer."""
 

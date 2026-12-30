@@ -33,7 +33,7 @@ from account_service.adapters.turnstile import TURNSTILE_URL, TurnstileBotCheck
 from account_service.adapters.user_directory import KeycloakUserDirectory
 from account_service.adapters.user_list import SqlUserList
 from account_service.adapters.visitor_hash import HmacVisitorHasher
-from account_service.api.admin_admins import admin_admins_router
+from account_service.api.admin_admins import AdminUseCases, admin_admins_router
 from account_service.api.admin_blocks import admin_blocks_router
 from account_service.api.admin_users import admin_users_router
 from account_service.api.consents import consents_router
@@ -42,6 +42,8 @@ from account_service.api.signup_options import signup_options_router
 from account_service.api.signup_settings import signup_settings_router
 from account_service.api.trial_settings import trial_settings_router
 from account_service.api.trials import trials_router
+from account_service.application.add_admin import AddAdmin
+from account_service.application.admin_changes import AdminChanges
 from account_service.application.block_user import ApplyBlocks, BlockUser
 from account_service.application.browse_users import BrowseUsers
 from account_service.application.check_signup import CheckSignup
@@ -53,6 +55,7 @@ from account_service.application.list_admins import ListAdmins
 from account_service.application.open_profile import OpenProfile
 from account_service.application.open_trial import OpenTrial
 from account_service.application.remove_admin import RemoveAdmin
+from account_service.application.reset_admin_phone import ResetAdminPhone
 from account_service.application.use_trial import UseTrialMessage
 from account_service.config import AccountApiSettings
 from account_service.domain.admin_change import AdminChange
@@ -144,10 +147,14 @@ def create_app(
         consents_router(get_profile, list_consents, RecordConsents(consents, policy, identities))
     )
     app.include_router(admin_users_router(BrowseUsers(user_list, directory)))
-    remove_admin = RemoveAdmin(
-        user_list, identities, current_admins, admin_lock, SqlAdminAudit(engine)
+    admin_changes = AdminChanges(current_admins, admin_lock, SqlAdminAudit(engine))
+    admin_use_cases = AdminUseCases(
+        list_admins=ListAdmins(directory, user_list),
+        add=AddAdmin(directory, user_list, identities, admin_changes),
+        remove=RemoveAdmin(user_list, identities, admin_changes),
+        reset_phone=ResetAdminPhone(user_list, identities, admin_changes),
     )
-    app.include_router(admin_admins_router(ListAdmins(directory, user_list), remove_admin))
+    app.include_router(admin_admins_router(admin_use_cases))
     blocks = SqlUserBlocks(engine)
     block_user = BlockUser(blocks, ApplyBlocks(blocks, identities), current_admins)
     app.include_router(admin_blocks_router(block_user))

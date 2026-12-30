@@ -16,6 +16,24 @@ class DirectoryAdmin:
     is_enabled: bool
 
 
+@dataclass(frozen=True)
+class DirectoryMember:
+    subject: str
+    email: str
+    has_phone: bool
+    is_enabled: bool
+    is_email_verified: bool
+
+
+class MemberLookup(Protocol):
+    async def member(self, email: str) -> DirectoryMember | None:
+        """E-postası tam eşleşen kişi. Büyük küçük harf fark etmez.
+
+        Okunamazsa DirectoryUnavailableError verir.
+        """
+        ...
+
+
 class AdminRoles(Protocol):
     async def admin_subjects(self) -> Mapping[str, bool]:
         """Admin rolü olanların Keycloak kimliği ve hesabının orada açık olup olmadığı.

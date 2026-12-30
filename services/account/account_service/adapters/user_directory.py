@@ -24,7 +24,7 @@ from codit_platform.http_client import (
 )
 
 from account_service.adapters.keycloak import CLIENT_ID
-from account_service.ports.admin_directory import DirectoryAdmin
+from account_service.ports.admin_directory import DirectoryAdmin, DirectoryMember
 from account_service.ports.user_directory import DirectoryMatches, DirectoryUnavailableError
 
 logger = logging.getLogger(__name__)
@@ -101,13 +101,32 @@ class KeycloakUserDirectory:
     async def _role_holders(self) -> list[dict[str, Any]]:
         return await self._read(f"/roles/admin/users?max={MAX_ADMINS}")
 
+    async def member(self, email: str) -> DirectoryMember | None:
+        # Keycloak e-postaları küçük harfle saklar.
+        wanted = email.strip().lower()
+        async with self._in_time():
+            found = await self._read(f"/users?{urlencode({'email': wanted, 'exact': 'true'})}")
+            user = next((user for user in found if user.get("email") == wanted), None)
+            if user is None:
+                return None
+            return DirectoryMember(
+                subject=user["id"],
+                email=wanted,
+                has_phone=await self._has_phone(user["id"]),
+                is_enabled=user["enabled"],
+                is_email_verified=user["emailVerified"],
+            )
+
+    async def _has_phone(self, subject: str) -> bool:
+        credentials = await self._read(f"/users/{subject}/credentials")
+        return any(credential["type"] == "otp" for credential in credentials)
+
     async def _admin(self, user: dict[str, Any]) -> DirectoryAdmin:
-        credentials = await self._read(f"/users/{user['id']}/credentials")
         return DirectoryAdmin(
             subject=user["id"],
             name=f"{user.get('firstName') or ''} {user.get('lastName') or ''}".strip(),
             email=user.get("email"),
-            has_phone=any(credential["type"] == "otp" for credential in credentials),
+            has_phone=await self._has_phone(user["id"]),
             is_enabled=user["enabled"],
         )
 

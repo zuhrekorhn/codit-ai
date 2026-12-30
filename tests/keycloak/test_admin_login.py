@@ -17,6 +17,7 @@ from collections.abc import Iterator
 import httpx2
 import pytest
 from account_service.adapters.keycloak import open_identity_provider
+from account_service.adapters.user_directory import KeycloakUserDirectory
 from keycloak_admin import (
     Keycloak,
     grant_admin,
@@ -406,6 +407,44 @@ def test_hesabini_silen_yoneticinin_rolu_alinir(server: Server) -> None:
     asyncio.run(remove_twice())
 
     assert _admins(server) == [ADMIN]
+
+
+def test_account_uyeyi_yonetici_yapar_ve_telefonunu_sifirlar(server: Server) -> None:
+    session = _enter_password(server, "codit-web", MEMBER)
+    tokens = session.tokens()
+
+    async def promote() -> None:
+        async with open_identity_provider(server.url, CLIENT_SECRET) as identities:
+            directory = KeycloakUserDirectory(server.url, CLIENT_SECRET)
+            member = await directory.member(MEMBER.upper())
+            await directory.aclose()
+            assert member is not None
+            assert (member.email, member.is_email_verified) == (MEMBER, True)
+            await identities.reset_credentials(member.subject)
+            await identities.give_admin_role(member.subject)
+
+    asyncio.run(promote())
+
+    assert _admins(server) == [ADMIN, MEMBER]
+    with pytest.raises(httpx2.HTTPStatusError):
+        session.refresh(tokens["refresh_token"])
+    assert _enter_password(server, "codit-admin", MEMBER).asks_for("password")
+    _choose_password(server, MEMBER)
+    login = server.browser()
+    login.open_login("codit-admin")
+    login.submit(username=MEMBER, password=NEW_PASSWORD)
+    login.submit(totp=phone_code(login.phone_secret), userLabel="telefonum")
+    assert "admin" in claims_of(login.tokens()["access_token"])["roles"]
+    assert server.phones(MEMBER) == 1
+
+    async def reset() -> None:
+        async with open_identity_provider(server.url, CLIENT_SECRET) as identities:
+            await identities.reset_credentials(server.user_id(MEMBER))
+
+    asyncio.run(reset())
+
+    assert server.phones(MEMBER) == 0
+    assert _admins(server) == [ADMIN, MEMBER]
 
 
 def test_yetkisi_kaldirilan_yoneticinin_panel_oturumu_kapanir(server: Server) -> None:
