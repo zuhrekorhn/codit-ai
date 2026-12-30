@@ -6,7 +6,8 @@ info:
     Kullanım kayıtlarının yönetim paneli için okuma uçları. Veri modeli:
     services/usage/SCHEMA.md. Ortak kurallar: README.md.
 
-    Uçlar yalnızca okur. Kayıtlar olaylarla yazılır, onları değiştiren bir uç yoktur.
+    Uçlar yalnızca okur. adminGetSystemHealth dışındakiler kullanım kayıtlarını okur. Kayıtlar
+    olaylarla yazılır, onları değiştiren bir uç yoktur.
     Uçlar kullanıcı token'ı ister ve roles içinde admin arar, yoksa 403 döner.
 
     Cevaplarda mesaj içeriği, kullanıcı kimliği ve mesaj kimliği yoktur. Çalışma alanının
@@ -181,6 +182,25 @@ paths:
         "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
         "403": { $ref: "common.yaml#/components/responses/Forbidden" }
         "422": { $ref: "common.yaml#/components/responses/ValidationFailed" }
+
+  /v1/admin/usage/system-health:
+    get:
+      operationId: adminGetSystemHealth
+      summary: Sistemin şu anki durumu (admin)
+      description: >
+        Panelin Sistem sağlığı sayfası kullanır. usage istek gelince servislere, RabbitMQ'ya,
+        LiteLLM'e ve Keycloak'a aynı anda sorar ve cevabı saklamaz. Bir parça cevap vermese de uç
+        200 döner, o parçanın durumu unreachable ya da unknown olur. Cevapta iç adres, sürüm ve
+        hata metni yoktur. Gerekçeler ADR 0023'te.
+      security: [{ userBearer: [] }]
+      responses:
+        "200":
+          description: Bütün parçaların durumu.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SystemHealth" }
+        "401": { $ref: "common.yaml#/components/responses/Unauthenticated" }
+        "403": { $ref: "common.yaml#/components/responses/Forbidden" }
 
   /v1/admin/usage/requests:
     get:
@@ -487,6 +507,85 @@ components:
       properties:
         key_id: { type: string, format: uuid, description: model servisindeki anahtarın kimliği. Silinmiş bir anahtar da olabilir. }
         total_cost: { type: integer, minimum: 0, description: "Bize maliyeti, USD mikro-cent." }
+
+    HealthStatus:
+      type: string
+      enum: [ok, degraded, unreachable, unknown]
+      description: >
+        ok: çalışıyor. degraded: cevap veriyor ama bir sorunu var. unreachable: cevap vermiyor ya da
+        worker'sa kapalı. unknown: durumu öğrenilemedi, çünkü onu bildirecek parça cevap vermedi.
+
+    SystemHealth:
+      type: object
+      required: [checked_at, services, workers, dependencies, queues]
+      properties:
+        checked_at: { type: string, format: date-time, description: Kontrolün yapıldığı an. }
+        services: { type: array, items: { $ref: "#/components/schemas/ServiceHealth" } }
+        workers: { type: array, items: { $ref: "#/components/schemas/WorkerHealth" } }
+        dependencies: { type: array, items: { $ref: "#/components/schemas/DependencyHealth" } }
+        queues: { type: array, items: { $ref: "#/components/schemas/QueueHealth" } }
+
+    ServiceHealth:
+      type: object
+      required: [name, status, database, redis, publishes_events, outbox]
+      properties:
+        name: { type: string, enum: [account, chat, model, billing, usage, media-jobs] }
+        status:
+          allOf: [{ $ref: "#/components/schemas/HealthStatus" }]
+          description: >
+            Servis cevap verdiyse ama veritabanına ya da Redis'e ulaşamıyorsa, giden kutusunu
+            okuyamadıysa ya da oradaki en eski olay 5 dakikadır gidemiyorsa degraded olur.
+        database:
+          allOf: [{ $ref: "#/components/schemas/HealthStatus" }]
+          description: Servisin kendi veritabanına ulaşıp ulaşmadığı. Servis cevap vermediyse unknown.
+        redis:
+          oneOf: [{ $ref: "#/components/schemas/HealthStatus" }, { type: "null" }]
+          description: Servis Redis kullanmıyorsa null. Kullanıyor ama cevap vermediyse unknown.
+        publishes_events: { type: boolean, description: "Servis olay yayınlıyor mu? Yayınlamıyorsa giden kutusu yoktur." }
+        outbox:
+          oneOf: [{ $ref: "#/components/schemas/OutboxHealth" }, { type: "null" }]
+          description: >
+            Giden kutusunda bekleyen olaylar. publishes_events false ise null'dır. true iken null ise
+            sayılar okunamamıştır, 0 sayılmaz.
+
+    OutboxHealth:
+      type: object
+      required: [waiting, held, oldest_delay_seconds]
+      properties:
+        waiting: { type: integer, minimum: 0, description: RabbitMQ'ya gönderilmeyi bekleyen olay sayısı. }
+        held: { type: integer, minimum: 0, description: "Servisin bilerek beklettiği olay sayısı. Sorun değildir, örneğin chat harcamayı öğrenene kadar olayı bekletir." }
+        oldest_delay_seconds: { type: integer, minimum: 0, description: Gönderilmesi gereken en eski olayın gecikmesi. Bekleyen yoksa 0. }
+
+    WorkerHealth:
+      type: object
+      required: [name, status]
+      properties:
+        name: { type: string, enum: [account-worker, chat-worker, model-worker, billing-worker, usage-worker, media-jobs-worker] }
+        status:
+          allOf: [{ $ref: "#/components/schemas/HealthStatus" }]
+          description: "Kuyruğunu dinliyorsa ok, dinlemiyorsa unreachable, RabbitMQ okunamadıysa unknown. degraded olmaz."
+
+    DependencyHealth:
+      type: object
+      required: [name, status]
+      properties:
+        name: { type: string, enum: [postgresql, redis, rabbitmq, litellm, keycloak] }
+        status:
+          allOf: [{ $ref: "#/components/schemas/HealthStatus" }]
+          description: >
+            postgresql ve redis servislerin cevaplarından çıkarılır. Servislerin yalnızca bir kısmı
+            ulaşabiliyorsa degraded, hiçbiri cevap vermediyse unknown olur.
+
+    QueueHealth:
+      type: object
+      required: [service, status, waiting, dead_lettered]
+      properties:
+        service: { type: string, enum: [chat, billing, usage, media-jobs], description: Kuyruğu dinleyen servis. }
+        status:
+          allOf: [{ $ref: "#/components/schemas/HealthStatus" }]
+          description: İşlenemeyen olay varsa degraded, sayılar okunamadıysa unknown. unreachable olmaz.
+        waiting: { type: [integer, "null"], minimum: 0, description: "Kuyruktaki olay sayısı, işlenmekte olanlar dahil. Okunamadıysa null." }
+        dead_lettered: { type: [integer, "null"], minimum: 0, description: "İşlenemediği için ölü mektup kuyruğuna düşen olay sayısı. Okunamadıysa null." }
 
     UsageRequest:
       type: object

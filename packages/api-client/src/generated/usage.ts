@@ -106,6 +106,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/admin/usage/system-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sistemin şu anki durumu (admin)
+         * @description Panelin Sistem sağlığı sayfası kullanır. usage istek gelince servislere, RabbitMQ'ya, LiteLLM'e ve Keycloak'a aynı anda sorar ve cevabı saklamaz. Bir parça cevap vermese de uç 200 döner, o parçanın durumu unreachable ya da unknown olur. Cevapta iç adres, sürüm ve hata metni yoktur. Gerekçeler ADR 0023'te.
+         */
+        get: operations["adminGetSystemHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/admin/usage/requests": {
         parameters: {
             query?: never;
@@ -310,6 +330,69 @@ export interface components {
             key_id: string;
             /** @description Bize maliyeti, USD mikro-cent. */
             total_cost: number;
+        };
+        /**
+         * @description ok: çalışıyor. degraded: cevap veriyor ama bir sorunu var. unreachable: cevap vermiyor ya da worker'sa kapalı. unknown: durumu öğrenilemedi, çünkü onu bildirecek parça cevap vermedi.
+         * @enum {string}
+         */
+        HealthStatus: "ok" | "degraded" | "unreachable" | "unknown";
+        SystemHealth: {
+            /**
+             * Format: date-time
+             * @description Kontrolün yapıldığı an.
+             */
+            checked_at: string;
+            services: components["schemas"]["ServiceHealth"][];
+            workers: components["schemas"]["WorkerHealth"][];
+            dependencies: components["schemas"]["DependencyHealth"][];
+            queues: components["schemas"]["QueueHealth"][];
+        };
+        ServiceHealth: {
+            /** @enum {string} */
+            name: "account" | "chat" | "model" | "billing" | "usage" | "media-jobs";
+            /** @description Servis cevap verdiyse ama veritabanına ya da Redis'e ulaşamıyorsa, giden kutusunu okuyamadıysa ya da oradaki en eski olay 5 dakikadır gidemiyorsa degraded olur. */
+            status: components["schemas"]["HealthStatus"];
+            /** @description Servisin kendi veritabanına ulaşıp ulaşmadığı. Servis cevap vermediyse unknown. */
+            database: components["schemas"]["HealthStatus"];
+            /** @description Servis Redis kullanmıyorsa null. Kullanıyor ama cevap vermediyse unknown. */
+            redis: components["schemas"]["HealthStatus"] | null;
+            /** @description Servis olay yayınlıyor mu? Yayınlamıyorsa giden kutusu yoktur. */
+            publishes_events: boolean;
+            /** @description Giden kutusunda bekleyen olaylar. publishes_events false ise null'dır. true iken null ise sayılar okunamamıştır, 0 sayılmaz. */
+            outbox: components["schemas"]["OutboxHealth"] | null;
+        };
+        OutboxHealth: {
+            /** @description RabbitMQ'ya gönderilmeyi bekleyen olay sayısı. */
+            waiting: number;
+            /** @description Servisin bilerek beklettiği olay sayısı. Sorun değildir, örneğin chat harcamayı öğrenene kadar olayı bekletir. */
+            held: number;
+            /** @description Gönderilmesi gereken en eski olayın gecikmesi. Bekleyen yoksa 0. */
+            oldest_delay_seconds: number;
+        };
+        WorkerHealth: {
+            /** @enum {string} */
+            name: "account-worker" | "chat-worker" | "model-worker" | "billing-worker" | "usage-worker" | "media-jobs-worker";
+            /** @description Kuyruğunu dinliyorsa ok, dinlemiyorsa unreachable, RabbitMQ okunamadıysa unknown. degraded olmaz. */
+            status: components["schemas"]["HealthStatus"];
+        };
+        DependencyHealth: {
+            /** @enum {string} */
+            name: "postgresql" | "redis" | "rabbitmq" | "litellm" | "keycloak";
+            /** @description postgresql ve redis servislerin cevaplarından çıkarılır. Servislerin yalnızca bir kısmı ulaşabiliyorsa degraded, hiçbiri cevap vermediyse unknown olur. */
+            status: components["schemas"]["HealthStatus"];
+        };
+        QueueHealth: {
+            /**
+             * @description Kuyruğu dinleyen servis.
+             * @enum {string}
+             */
+            service: "chat" | "billing" | "usage" | "media-jobs";
+            /** @description İşlenemeyen olay varsa degraded, sayılar okunamadıysa unknown. unreachable olmaz. */
+            status: components["schemas"]["HealthStatus"];
+            /** @description Kuyruktaki olay sayısı, işlenmekte olanlar dahil. Okunamadıysa null. */
+            waiting: number | null;
+            /** @description İşlenemediği için ölü mektup kuyruğuna düşen olay sayısı. Okunamadıysa null. */
+            dead_lettered: number | null;
         };
         /** @description Bir kullanım kaydı. */
         UsageRequest: {
@@ -631,6 +714,28 @@ export interface operations {
             401: components["responses"]["Unauthenticated"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["ValidationFailed"];
+        };
+    };
+    adminGetSystemHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Bütün parçaların durumu. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemHealth"];
+                };
+            };
+            401: components["responses"]["Unauthenticated"];
+            403: components["responses"]["Forbidden"];
         };
     };
     adminListUsageRequests: {

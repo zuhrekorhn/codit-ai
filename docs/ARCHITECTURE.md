@@ -28,7 +28,7 @@ Kullanıcı arayüzü (Next.js)     Admin paneli (Next.js)
 | `chat` | Sohbet ve mesajlar, kredi rezervi isteme, model servisine istek, streaming (SSE) | sohbetler, mesajlar (şifreli), beğeniler, şikâyetler, outbox | `message.completed`, `message.failed` |
 | `model` | Model kataloğu ve fiyatları, router kuralları, metin modelleri için LiteLLM adaptörü, soru setlerini modellere sormak ve sonuçları | modeller, fiyatlar, yönlendirme kuralları, eval çalışmaları | `model.tried` |
 | `billing` | Kredi defteri, rezerv ve kesinleştirme, günlük harcama freni, abonelik ve paketler, ödeme, e-Arşiv fatura | defter kayıtları, rezervler, abonelikler, ödemeler, faturalar | şimdilik yok |
-| `usage` | Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporları | kullanım olayları, günlük özetler | yok, sadece dinler |
+| `usage` | Kullanım olaylarını toplar, maliyet ve analiz özetlerini üretir, admin raporları, sistemin anlık durumu (ADR 0023) | kullanım olayları, günlük özetler | yok, sadece dinler |
 | `media-jobs` | Görsel işleri (bugün LiteLLM üzerinden OpenAI, fal.ai ve video sonra), dosyaların tek sahibi: üretilen ve yüklenen görseller, şifreli (ADR 0015, ADR 0021) | işler, dosya kayıtları ve her dosyanın şifreli anahtarı | `media.completed`, `media.failed` |
 
 `workspace_id` kimliğini `account` üretir. Diğer servisler bu kimliği yalnızca numara olarak saklar. Giriş bilgileri (e-posta, parola, roller) Keycloak'ta durur; `account` e-postanın kopyasını tutmaz.
@@ -50,6 +50,7 @@ Kullanıcı bir cevabı bekliyorsa senkron HTTP, beklemiyorsa RabbitMQ olayı.
 | account → Keycloak (kullanıcının kimliklerini ve onaylarını yazma, silinen hesabı kapatma ve silme, engellenen üyenin girişini kapatma ve açma) | HTTP, senkron. Hesap silerken ya da engellerken Keycloak cevap vermezse `account-worker` yeniden dener |
 | media-jobs → billing (rezerv ve plan kontrolü, tutarın kredi karşılığı) | HTTP, senkron |
 | media-jobs → model (katalog ve birim fiyat) | HTTP, senkron |
+| usage → bütün servisler, RabbitMQ, LiteLLM ve Keycloak (yalnızca durumları, panelin Sistem sağlığı sayfası için) | HTTP, senkron. Tekrar denenmez, cevap saklanmaz (ADR 0023) |
 | model → LiteLLM | HTTP (OpenAI formatı). Web araması açık cevap `/v1/responses`, kapalı olan `/v1/chat/completions` ucundan geçer (ADR 0017) |
 | `message.completed`, `message.failed` → billing, usage | Olay |
 | `model.tried` (yöneticinin denemesi, görsel isteği kontrolü ve sohbet özeti) → usage, billing | Olay |
