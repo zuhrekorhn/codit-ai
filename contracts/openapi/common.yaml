@@ -73,6 +73,12 @@ components:
         Listenin son günü, İstanbul saatine göre. Bu gün de listeye dahildir. from'dan önceyse
         422 validation_failed döner.
       schema: { type: string, format: date, examples: ["2026-12-18"] }
+    ActorUserId:
+      name: actor_user_id
+      in: query
+      required: false
+      description: Yalnızca bu yöneticinin yaptığı işlemler döner. Sistemin yaptıkları listede olmaz.
+      schema: { type: string, format: uuid }
 
   schemas:
     PageInfo:

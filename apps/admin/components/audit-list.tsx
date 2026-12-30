@@ -3,6 +3,7 @@ import Link from "next/link";
 
 import type { AuditLog } from "@codit/api-client";
 
+import { actorName } from "@/lib/audit-actors";
 import type { Targets } from "@/lib/audit-logs";
 import { actionText, type Change, changesOf } from "@/lib/audit-text";
 import { EVALS_HREF, READING_HREF } from "@/lib/eval-text";
@@ -80,7 +81,7 @@ function personText(
 ) {
   if (actor_type === "system") return "Sistem";
   if (id === userId) return "Sen";
-  return actors.get(id ?? "") ?? `Yönetici ${id?.slice(0, 8) ?? ""}`;
+  return actorName(id ?? "", actors);
 }
 
 function Target({ log, targets }: { log: AuditLog; targets: Targets }) {

@@ -1452,6 +1452,7 @@ paths:
         - $ref: "common.yaml#/components/parameters/Cursor"
         - $ref: "common.yaml#/components/parameters/FromDay"
         - $ref: "common.yaml#/components/parameters/ToDay"
+        - $ref: "common.yaml#/components/parameters/ActorUserId"
         - name: topic
           in: query
           required: false

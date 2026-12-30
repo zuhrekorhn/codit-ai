@@ -63,6 +63,7 @@ def audit_logs_router(
     async def list_audit_logs(
         days: Annotated[DayRange, Depends(day_range)],
         topic: str | None = None,
+        actor_user_id: uuid.UUID | None = None,
         limit: Annotated[int, Query(ge=1, le=100)] = 20,
         cursor: str | None = None,
     ) -> AuditLogListBody:
@@ -76,6 +77,8 @@ def audit_logs_router(
             query = query.where(tuple_(*order) < from_cursor("occurred", cursor, _position))
         if topic is not None:
             query = query.where(table.c.action.in_(topics[topic]))
+        if actor_user_id is not None:
+            query = query.where(table.c.actor_user_id == actor_user_id)
         if days.since is not None:
             query = query.where(table.c.occurred_at >= days.since)
         if days.until is not None:

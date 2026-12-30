@@ -38,7 +38,7 @@ export type RequestFilters = {
 
 type Query = Record<string, string | string[] | undefined>;
 
-const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
 // Servis daha uzun adı reddeder.
 const MAX_RUN_NAME = 80;
