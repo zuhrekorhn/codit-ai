@@ -113,30 +113,35 @@ Docker dışında elle açtığın bir servis `.env`'deki `*_DATABASE_URL` adres
 
 ### Yedek ve geri yükleme
 
-Sekiz veritabanının yedeğini bu komut alır. Servisler çalışmaya devam eder:
+Sekiz veritabanının ve dosya deposundaki görsellerin yedeğini bu komut alır. Servisler çalışmaya devam eder:
 
 ```
 uv run python scripts/db_backup.py backup
 ```
 
-Yedek `backups/<tarih>` klasörüne yazılır, başka bir yer `--folder` ile verilir. Klasörde her veritabanı için bir dosya ve `manifest.json` var. O dosyada yedeğin tarihi, çalışan sürüm, PostgreSQL'in sürümü ve dosyaların özetleri yazar. `manifest.json` en son yazıldığı için onun olmadığı klasör yarım kalmış bir yedektir.
+Yedek `backups/<tarih>` klasörüne yazılır, başka bir yer `--folder` ile verilir. Klasörde her veritabanı için bir dosya, görselleri taşıyan `files.tar` ve `manifest.json` var. O dosyada yedeğin tarihi, çalışan sürüm, PostgreSQL'in sürümü ve dosyaların özetleri yazar. `manifest.json` en son yazıldığı için onun olmadığı klasör yarım kalmış bir yedektir.
 
-Yedekte kullanıcıların e-postaları ve adları açık durur, bu yüzden klasör sunucuda yalnızca yedeği alan kullanıcıya açık ve repoya girmez. Mesajlar ve sağlayıcı anahtarları şifreli. Onları açan `CHAT_MASTER_KEYS`, `MEDIA_JOBS_MASTER_KEYS` ve `LITELLM_SALT_KEY` yedeğin içinde yok ve yanında da durmamalı (ADR 0009). Yedeğin düzenli alınması ve başka bir yere kopyalanması #327'de. Dosya deposunun yedeği bu komutta yok.
+Yedekte kullanıcıların e-postaları ve adları açık durur, bu yüzden klasör sunucuda yalnızca yedeği alan kullanıcıya açık ve repoya girmez. Mesajlar, görseller ve sağlayıcı anahtarları şifreli. Onları açan `CHAT_MASTER_KEYS`, `MEDIA_JOBS_MASTER_KEYS` ve `LITELLM_SALT_KEY` yedeğin içinde yok ve yanında da durmamalı (ADR 0009). Yedeğin düzenli alınması ve başka bir yere kopyalanması #327'de.
 
-Geri yükleme yalnızca boş bir PostgreSQL'e yapılır. Yeni bir sunucuda sırası şöyle:
+Görselleri `media-jobs`'un kendi imajı S3 üzerinden kopyalar, bu yüzden canlıda hangi depo seçilirse seçilsin aynı komut çalışır. Önce veritabanları, sonra görseller kopyalanır. Ters sırada, arada oluşturulan görselin kaydı yedekte olur ama kendisi olmazdı. Her yedek bütün görselleri baştan kopyalar. Görseller çoğalınca yedek büyür ve uzar, o zaman yalnızca yenileri kopyalamak gerekecek (#327).
+
+Geri yükleme yalnızca boş bir PostgreSQL'e yapılır. Depoda duran dosyalar silinmez, yedektekiler üstüne yazılır. Yeni bir sunucuda sırası şöyle:
 
 1. `.env` dosyasını yedeğin alındığı sunucudaki sırlarla doldur. Ana anahtarlar ya da Keycloak'ın istemci sırları farklıysa mesajlar açılmaz ve giriş çalışmaz. `IMAGE_TAG`, `manifest.json`'daki sürüm ya da daha yenisi olmalı.
-2. Yedeği yükle. Komut PostgreSQL'i kendisi açar, başka bir parça açıksa durur:
+2. Yedeği yükle. Komut PostgreSQL'i kendisi açar, bir servis açıksa durur. Canlıda depo compose'da olmadığı için adresi ve anahtarları `.env`'de yazılı, bucket'ı da açılmış olmalı:
    ```
    uv run python scripts/db_backup.py restore backups/<tarih>
    ```
 3. Bütün parçaları aç: `docker compose up -d`
+4. Sitenin adresi yedeğin alındığı yerdekinden farklıysa Keycloak'a yeni adresleri yaz: `uv run python scripts/keycloak_admin.py update-settings`
 
-Komut önce dosyaların bozulmadığına ve veritabanlarının boş olduğuna bakar. Sonra kullanıcıları açar, yedeği yükler ve `migrate` adımlarını çalıştırır. Yükleme yarıda kalırsa PostgreSQL'i yeniden boşaltıp baştan başlamak gerekir. Dolu bir sunucuda da önce o anki halin yedeğini al, sonra bütün parçaları `docker compose down` ile kapatıp yalnızca PostgreSQL'in volume'unu sil (`docker volume rm codit-ai_postgres-data`). Bu silme geri alınamaz.
+Komut önce dosyaların bozulmadığına ve veritabanlarının boş olduğuna bakar. Sonra görselleri depoya yazar, kullanıcıları açar, veritabanlarını yükler ve `migrate` adımlarını çalıştırır. Yükleme yarıda kalırsa PostgreSQL'i yeniden boşaltıp baştan başlamak gerekir. Dolu bir sunucuda da önce o anki halin yedeğini al, sonra bütün parçaları `docker compose down` ile kapatıp yalnızca PostgreSQL'in volume'unu sil (`docker volume rm codit-ai_postgres-data`). Bu silme geri alınamaz.
 
 Veritabanlarının yedeği aynı anda alınmıyor. Arada gönderilen bir olay, gönderen serviste gönderilmiş görünür ama dinleyen servisin yedeğinde olmayabilir. Bu yüzden komut son olarak giden kutusundaki (`tbl_outbox`) olayları yeniden gönderilecek diye işaretler. Kutuda son 7 günün olayları durur. Dinleyen servis işlediği olayı kimliğinden tanıyıp atlar, kredi iki kez düşmez. O kimlikler 90 gün saklandığı için 80 günden eski olaylar yeniden gönderilmez.
 
 Yedekten sonra silinmiş hesaplar ve sohbetler geri yüklemeyle geri gelir. Onları yeniden silmek gerekir ([DATA_RETENTION.md](../docs/DATA_RETENTION.md)). Elle bakılacakların listesini #1116'da yazacağım.
+
+31 Aralık 2026'da yerel verilerimi canlı ayarla boş bir ortama yükledim. Yedek 7 saniyede alındı ve 20 MB tuttu. Yükleme 33 saniye, bütün parçaların açılması 55 saniye sürdü. Siteye girip 14 sohbetteki 121 mesajı ve 3 görseli açtım. İmajları indirme süresi buna dahil değil.
 
 ### Bağlantı bilgileri
 
