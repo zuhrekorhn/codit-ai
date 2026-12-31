@@ -290,8 +290,8 @@ Bunlar kaybolursa veri kaybolmaz, yenisi üretilir. Çoğunda `.env`'i değişti
 | `LITELLM_MASTER_KEY`, `LITELLM_MODEL_KEY`, `LITELLM_MEDIA_JOBS_KEY`, `LITELLM_PROVIDER_KEYS_KEY` | `up -d` yeter, `litellm-keys` adımı yeni anahtarları kurar | Yok |
 | `*_APP_DB_PASSWORD` | Aşağıda | Servisler yeniden açılır. |
 | `POSTGRES_PASSWORD` ve diğer `*_DB_PASSWORD` | Önce PostgreSQL'in içinde değiştir, sonra `.env`'i güncelle ([PostgreSQL](../infra/README.md#postgresql)) | Servisler yeniden açılır. |
-| `RABBITMQ_PASSWORD` | Aşağıda | Servisler yeniden açılır. |
-| Diğer `*_RABBITMQ_PASSWORD` satırları | `up -d` yeter, `rabbitmq-setup` adımı yeni parolaları yazar | Yok |
+| `RABBITMQ_PASSWORD` | Aşağıda | Olaylar birkaç saniye gecikir. |
+| Diğer `*_RABBITMQ_PASSWORD` satırları | `up -d` yeter, `rabbitmq-setup` adımı yeni parolaları yazar. Parola sızdıysa aşağıdaki komutu da çalıştır. | O servisin worker'ı yeniden açılır. |
 | `KEYCLOAK_*_CLIENT_SECRET` | Aşağıda | O arada yeni giriş yapılamaz. |
 | `KEYCLOAK_ADMIN_PASSWORD` | Aşağıda | Yok |
 
@@ -303,13 +303,21 @@ docker compose exec postgres bash /docker-entrypoint-initdb.d/02-app-roles.sh
 docker compose up -d
 ```
 
-RabbitMQ parolasını yalnızca ilk açılışta okur. `.env`'i değiştirdikten sonra:
+RabbitMQ yönetici kullanıcısının (`codit`) parolasını yalnızca ilk açılışta okur. `.env`'i değiştirdikten sonra:
 
 ```bash
 docker compose up -d --no-deps --wait rabbitmq
 docker compose exec rabbitmq sh -c 'rabbitmqctl change_password codit "$RABBITMQ_DEFAULT_PASS"'
 docker compose up -d
 ```
+
+Parola değişince eski parolayla açılmış bağlantılar kapanmaz. Bir servisin RabbitMQ parolası sızdıysa yeni parolayı kurduktan sonra o kullanıcının bağlantılarını da kapat, örneğin `chat` için:
+
+```bash
+docker compose exec rabbitmq rabbitmqctl close_all_user_connections chat "parola değişti"
+```
+
+Worker yeni parolayla kendiliğinden yeniden bağlanır.
 
 Keycloak istemcilerin sırrını yalnızca ilk kurulumda okur. `.env`'i değiştirdikten sonra, örneğin `chat` için:
 

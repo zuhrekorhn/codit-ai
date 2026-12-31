@@ -287,11 +287,14 @@ async def test_worker_kendi_kuyrugunu_dinler(
     rabbitmq_url: str,
     broker: tuple[str, AbstractQueue],
     inbox: AbstractQueue,
+    test_sender: str,
 ) -> None:
     exchange, _ = broker
     settings = _settings(database_url, rabbitmq_url)
     body = (EXAMPLES / "user.registered.v1" / "valid-without-trial.json").read_bytes()
-    await inbox.channel.default_exchange.publish(aio_pika.Message(body), routing_key=inbox.name)
+    await inbox.channel.default_exchange.publish(
+        aio_pika.Message(body, user_id=test_sender), routing_key=inbox.name
+    )
     engine = create_engine(database_url)
     stop = asyncio.Event()
 
@@ -318,6 +321,7 @@ async def test_uye_olan_misafirin_sohbeti_olayla_hesabina_gecer(
     rabbitmq_url: str,
     broker: tuple[str, AbstractQueue],
     inbox: AbstractQueue,
+    test_sender: str,
 ) -> None:
     exchange, _ = broker
     settings = _settings(empty_database_url, rabbitmq_url)
@@ -332,7 +336,9 @@ async def test_uye_olan_misafirin_sohbeti_olayla_hesabina_gecer(
             NewTurn(1, uuid.uuid4(), (TextPart("Soru"),), uuid.uuid4(), selection),
             RequestKey(uuid.uuid4(), "hash"),
         )
-    await inbox.channel.default_exchange.publish(aio_pika.Message(body), routing_key=inbox.name)
+    await inbox.channel.default_exchange.publish(
+        aio_pika.Message(body, user_id=test_sender), routing_key=inbox.name
+    )
     stop = asyncio.Event()
 
     task = asyncio.create_task(run(settings, stop, exchange=exchange, queue=inbox.name))

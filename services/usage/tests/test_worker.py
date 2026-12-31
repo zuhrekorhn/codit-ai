@@ -50,12 +50,15 @@ async def test_worker_olayi_kaydeder_ve_istenince_durur(
     rabbitmq_url: str,
     queue: AbstractQueue,
     make_event: Callable[..., bytes],
+    test_sender: str,
 ) -> None:
     settings = UsageWorkerSettings.model_validate(
         {"USAGE_DATABASE_URL": empty_database_url, "RABBITMQ_URL": rabbitmq_url}
     )
     body = make_event("message.completed.v1/valid-member-auto")
-    await queue.channel.default_exchange.publish(aio_pika.Message(body), routing_key=queue.name)
+    await queue.channel.default_exchange.publish(
+        aio_pika.Message(body, user_id=test_sender), routing_key=queue.name
+    )
     stop = asyncio.Event()
 
     task = asyncio.create_task(run(settings, stop, queue=queue.name))

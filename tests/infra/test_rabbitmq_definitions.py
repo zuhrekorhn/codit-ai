@@ -10,8 +10,12 @@ RabbitMQ'da işlediğini test_rabbitmq_users.py dener.
 """
 
 import re
+from pathlib import Path
+from urllib.parse import urlsplit
 
 import pytest
+import yaml
+from codit_platform.consumer import EVENT_PRODUCERS
 from rabbitmq_layout import (
     ACCOUNT_ALIVE,
     DEFINITIONS,
@@ -107,3 +111,25 @@ def test_servis_yalnizca_kendi_olay_turlerini_gonderir(service: str) -> None:
     assert topic["exchange"] == "codit.events"
     assert _allowed(topic["write"], [*PRODUCERS, *near]) == own
     assert _allowed(topic["read"], list(PRODUCERS)) == set()
+
+
+def test_tuketicinin_bildigi_yayinlayanlar_sozlesmedeki_gibi() -> None:
+    # Eksik kalan türün olayları işlenmez, yanlış yazılan tür başka bir servise açılır.
+    assert EVENT_PRODUCERS == PRODUCERS
+
+
+def test_her_worker_kendi_kullanicisiyla_baglanir() -> None:
+    compose = Path(__file__).resolve().parents[2] / "compose.yaml"
+    parts = yaml.safe_load(compose.read_text(encoding="utf-8"))["services"]
+    settings = {name: part.get("environment") or {} for name, part in parts.items()}
+    urls = {name: env["RABBITMQ_URL"] for name, env in settings.items() if "RABBITMQ_URL" in env}
+
+    assert {name: urlsplit(url).username for name, url in urls.items()} == {
+        f"{service}-worker": service for service in SERVICE_QUEUES
+    }
+    for name, url in urls.items():
+        service = name.removesuffix("-worker").upper().replace("-", "_")
+        assert urlsplit(url).password == f"${{{service}_RABBITMQ_PASSWORD}}"
+    # Her şeyi yapabilen codit'in parolasını yalnızca RabbitMQ ve kurulum adımı alır.
+    admin = {name for name, env in settings.items() if "${RABBITMQ_PASSWORD" in str(env)}
+    assert admin == {"rabbitmq", "rabbitmq-setup"}

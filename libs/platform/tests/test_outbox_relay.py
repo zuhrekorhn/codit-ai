@@ -362,6 +362,8 @@ async def test_run_relay_olaylari_gonderir_ve_istenince_durur(
     await asyncio.wait_for(task, timeout=10)
 
     assert message.message_id == event_id
+    # Dinleyen servis göndereni bu addan tanır. RabbitMQ başka bir adı kabul etmez.
+    assert message.user_id == "codit"
 
 
 async def test_takilan_tur_sureci_durdurur(

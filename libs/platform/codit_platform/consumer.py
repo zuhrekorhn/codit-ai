@@ -20,6 +20,9 @@ cevap verileceğini döner. Kurallar contracts/events/README.md, "İşlenemeyen 
 - DEAD_LETTER: olay hiç işlenemez (bozuk zarf, işleyici yok, kimliği başka türde bir olayda
   kullanılmış, PermanentEventError). Beklemeden DLQ'ya gider.
 
+Olayı, türünü yayınlayan servis göndermemişse run_consumer onu process_event'e vermeden
+DLQ'ya gönderir (_from_producer).
+
 Veritabanına ulaşılamıyorsa sorun olayda değildir. Olay geri konmaz, deneme hakkı yemesin
 diye süreç içinde artan aralıklarla yeniden denenir.
 """
@@ -62,6 +65,21 @@ SHUTDOWN_TIMEOUT_SECONDS = 8.0
 # Bağlantının kendisinden kaynaklanan PostgreSQL hata kodları. 08: bağlantı hatası,
 # 57P01-03: sunucu kapanıyor ya da henüz açılmadı, 53300: bağlantı sayısı doldu.
 _INFRA_SQLSTATES = {"57P01", "57P02", "57P03", "53300"}
+
+
+# Olay türü ve onu yayınlayan servis (contracts/events/, producer). Servis RabbitMQ'ya kendi
+# adıyla bağlanır, bu yüzden olayı gönderen kullanıcının adı da budur.
+EVENT_PRODUCERS: dict[str, str] = {
+    "conversation.files_attached": "chat",
+    "conversation.purged": "chat",
+    "media.completed": "media-jobs",
+    "media.failed": "media-jobs",
+    "message.completed": "chat",
+    "message.failed": "chat",
+    "model.tried": "model",
+    "user.deleted": "account",
+    "user.registered": "account",
+}
 
 
 class Outcome(enum.Enum):
@@ -263,6 +281,32 @@ async def process_event(
                 return Outcome.ACK
 
 
+def _from_producer(message: AbstractIncomingMessage) -> bool:
+    """Olayı, türünü yayınlayan servisin kullanıcısı mı göndermiş?
+
+    RabbitMQ'nun izinleri mesajın etiketine (routing key) bakar, gövdedeki türe bakmaz. Bu
+    denetim olmasaydı model kendi etiketiyle, içinde user.deleted yazan bir olay gönderebilirdi.
+    user_id'yi gönderen yazar, ama RabbitMQ bağlanan kullanıcıdan farklı bir adı kabul etmez.
+    """
+    try:
+        event = Event.model_validate_json(message.body)
+    except ValidationError:
+        return True  # Bozuk olayı process_event kendisi reddeder.
+    expected = EVENT_PRODUCERS.get(event.event_type)
+    if expected is not None and message.user_id == expected:
+        return True
+    logger.error(
+        "consumer.wrong_sender",
+        extra={
+            "event_id": str(event.event_id),
+            "event_type": event.event_type,
+            "sender": message.user_id,
+            "expected": expected,
+        },
+    )
+    return False
+
+
 async def _answer(message: AbstractIncomingMessage, outcome: Outcome) -> None:
     """process_event'in cevabını RabbitMQ'ya iletir.
 
@@ -313,9 +357,12 @@ async def run_consumer(
         if current is not None:
             in_flight.add(current)
         try:
-            outcome = await process_event(
-                engine, table, message.body, message.headers, handlers, stop=stop
-            )
+            if _from_producer(message):
+                outcome = await process_event(
+                    engine, table, message.body, message.headers, handlers, stop=stop
+                )
+            else:
+                outcome = Outcome.DEAD_LETTER
         except asyncio.CancelledError:
             # Kapanış süresi doldu. Olay bırakılır, deneme hakkı yemez. Kanal onaylanmamış
             # olayla kapansaydı RabbitMQ bunu başarısız deneme sayardı.

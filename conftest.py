@@ -139,6 +139,20 @@ def rabbitmq_url() -> str:
 
 
 @pytest.fixture
+def test_sender(monkeypatch: pytest.MonkeyPatch) -> str:
+    """Testlerin kuyruğa olay bırakan kullanıcısı. Mesajın user_id alanına bu ad yazılır.
+
+    Tüketici olayı yalnızca onu yayınlayan servisin kullanıcısından kabul eder. Testlerin
+    RabbitMQ'sunda tek kullanıcı var, bu yüzden her türün yayınlayanı o sayılır.
+    """
+    from codit_platform.consumer import EVENT_PRODUCERS
+
+    for event_type in EVENT_PRODUCERS:
+        monkeypatch.setitem(EVENT_PRODUCERS, event_type, "codit")
+    return "codit"
+
+
+@pytest.fixture
 def redis_url() -> str:
     """Docker'daki Redis'in adresi. Servislerin kullandığı 0 yerine 15 numaralı veritabanı.
 

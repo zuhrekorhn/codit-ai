@@ -94,3 +94,16 @@ def test_json_cevap_servisten_duz_metin_traefikten_gelir() -> None:
     assert smoke_check.answered_by_service("application/json")
     assert smoke_check.answered_by_service("application/problem+json")
     assert not smoke_check.answered_by_service("text/plain")
+
+
+def test_worker_kendi_kullanicisiyla_bagli_degilse_eksik_sayilir() -> None:
+    connections = [
+        {"user": name.removesuffix("-worker"), "client_properties": {"connection_name": name}}
+        for name in smoke_check.WORKERS
+    ]
+    assert smoke_check.missing_workers(connections) == []
+
+    connections[0]["user"] = "codit"
+    del connections[1]
+
+    assert smoke_check.missing_workers(connections) == list(smoke_check.WORKERS[:2])

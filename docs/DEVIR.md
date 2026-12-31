@@ -107,7 +107,7 @@ Bir servis bir olayı beş denemede işleyemezse RabbitMQ onu ölü mektup kuyru
 docker compose exec rabbitmq rabbitmqctl list_queues name messages consumers
 ```
 
-1. Kuyruğun adı servisi söyler. O servisin worker log'unda hatanın nedenini bul ve düzelt. Düzeltmeden taşınan olay yeniden aynı kuyruğa düşer.
+1. Kuyruğun adı servisi söyler. O servisin worker log'unda hatanın nedenini bul ve düzelt. Düzeltmeden taşınan olay yeniden aynı kuyruğa düşer. Log'da `consumer.wrong_sender` yazıyorsa olayı, onu göndermemesi gereken bir servis göndermiştir. O olayı taşıma. Satırdaki `sender` alanı gönderen servisin adıdır, önce o servise bak. Alan boşsa olay büyük olasılıkla güncelleme sırasında eski sürümden kalmıştır.
 2. RabbitMQ'nun ekranı dışarıya kapalıdır, SSH üzerinden açılır. Önce sunucuda adresini öğren, sonra kendi bilgisayarında tüneli aç:
 
    ```bash
@@ -135,5 +135,4 @@ Devralan kişinin bunları bilmesi gerekiyor. Yapılacakların hepsi [ROADMAP.md
 - Görselleri yeni ana anahtara geçiren bir komut yok (#369).
 - Her şey tek sunucuda ve tek kopya. Sunucu kapanırsa site de kapanır (#326, #451).
 - Güncelleme elle ve kısa bir kesintiyle yapılıyor (#326).
-- Servisler RabbitMQ'ya aynı kullanıcıyla bağlanıyor (#1117).
 - KVKK metinleri taslak. Hazır olmadan şirket dışından kullanıcı alınmaz (#367).

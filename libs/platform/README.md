@@ -181,7 +181,7 @@ Kayıtları `audit_logs_router` okutur. Servis onu `main.py` dosyasında kendi a
 Relay, giden kutusunu düzenli aralıklarla boşaltan postacıdır. `relay_once` tek bir tur yapar:
 
 1. En uzun süredir bekleyen olayın türünü bulur. O türden gönderilmemiş ve sırası gelmiş (`next_attempt_at` geçmiş) en fazla 100 satırı seçer ve kilitler (`FOR UPDATE SKIP LOCKED`). Başka bir relay'in kilitlediği satırları atlar, bu yüzden iki relay aynı olayı birlikte göndermez.
-2. Her satırdan olay zarfını kurar ve olayı `codit.events` exchange'ine gönderir. Routing key olayın adıdır. Mesaj kalıcıdır, `message_id` alanında `event_id`'yi taşır.
+2. Her satırdan olay zarfını kurar ve olayı `codit.events` exchange'ine gönderir. Routing key olayın adıdır. Mesaj kalıcıdır, `message_id` alanında `event_id`'yi, `user_id` alanında bağlandığı RabbitMQ kullanıcısının adını taşır.
 3. RabbitMQ'nun onayını (publisher confirm) bekler. Onay "mesajı aldım ve diske yazdım" demektir. En fazla 10 saniye beklenir.
 4. Yalnızca onaylanan satırlara `published_at` yazar ve commit eder.
 
@@ -244,6 +244,7 @@ Her olay bir "process" adımı (span) açar. Adımın atası mesajın `tracepare
 
 - Aynı anda en fazla 10 olay işlenir (prefetch). Her olay veritabanı havuzundan bir bağlantı tutar. Havuz 15 bağlantı verdiği için prefetch ondan küçük kalmalı.
 - Olaylar aynı anda işlendiği için sıraları garanti değildir. Aynı kaydı değiştiren iki olay birlikte gelebilir. İşleyici bunu hesaba katar.
+- Olayı işlemeden önce onu kimin gönderdiğine bakar. Mesajın `user_id` alanı, olay türünü yayınlayan servisin adı değilse olay işlenmez, ölü mektup kuyruğuna gider ve log'a `consumer.wrong_sender` yazılır. Hangi türü kimin yayınladığı `EVENT_PRODUCERS` listesinde. Bir test listeyi olay şemalarıyla karşılaştırıyor. Nedeni `contracts/events/README.md` içindeki "Kullanıcılar" bölümünde. `process_event` bu denetimi yapmaz, onu doğrudan çağıran testler gönderen adı vermek zorunda kalmaz.
 - Öngörmediğim bir hata çıkarsa olay `RETRY` cevabı alır ve log'a `consumer.unexpected_error` yazılır. Cevapsız kalsaydı 10 olaylık sınırda yer tutardı, böyle birkaç olay servisi durdururdu.
 - Cevap RabbitMQ'ya gidemezse (kanal kapandı) yalnızca log'a yazılır. RabbitMQ olayı tekrar verir, olay işlendiyse `tbl_processed_events` onu yakalar.
 - `stop` işaretlenince yeni olay alınmaz. İşlenmekte olan olaylar en fazla 8 saniye beklenir, çünkü Docker SIGTERM'den sonra 10 saniye bekliyor. Bitmeyen olaylar kesilir ve deneme hakkı yemeden kuyruğa bırakılır.
