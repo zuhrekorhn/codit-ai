@@ -1,0 +1,46 @@
+# Traefik'in canlıdaki sabit ayarları. Yereldeki ../traefik.yml'ın yerine geçer (compose.prod.yaml).
+# Bu dosya ortam değişkeni okuyamaz. Alan adları public.yml'da.
+
+entryPoints:
+  # İç giriş: site ve panel servislere buradan ulaşır (../dynamic/routes.yml). Sunucuya açılmaz.
+  web:
+    address: ":80"
+    # Ziyaretçinin IP'sini yalnızca site ve panel bildirebilir. Adresleri compose.prod.yaml'da sabit.
+    forwardedHeaders:
+      trustedIPs: [172.30.0.11, 172.30.0.12]
+
+  # Dış girişler. Önümüzde başka bir sunucu yok, bu yüzden ziyaretçinin kendi yazdığı
+  # X-Forwarded-For silinir ve yerine bağlandığı adres yazılır.
+  public-http:
+    address: ":8000"
+    http:
+      redirections:
+        entryPoint:
+          to: ":443"
+          scheme: https
+  public:
+    address: ":443"
+    http:
+      # X_Forwarded_For gibi, adı bir başlığa benzetilmiş başlıklar silinir.
+      aliasHeadersStrategy: delete
+
+  # Yalnızca sağlık kontrolü. Sunucuya açılmaz, yönetim ekranı kapalı.
+  traefik:
+    address: ":8080"
+
+providers:
+  file:
+    directory: /etc/traefik/dynamic
+    watch: true
+
+ping:
+  entryPoint: traefik
+
+log:
+  level: INFO
+
+# İstek kaydı (access log) kapalı, çünkü her satırda ziyaretçinin IP'si olurdu.
+
+global:
+  checkNewVersion: false
+  sendAnonymousUsage: false
