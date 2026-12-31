@@ -1,8 +1,8 @@
 """Sağlayıcı anahtarlarının LiteLLM'deki kaydı (ports/provider_keys.py, ADR 0010).
 
 LiteLLM anahtarı kendi veritabanında şifreli tutar. Kaydın adı yuvanın adıdır (openai, openai-2),
-modeller ona infra/litellm/config.yaml'da litellm_credential_name ile bağlanır. Bu uçlara yalnızca
-bu adapter'ın kendi anahtarı ulaşabilir (infra/litellm/keys.py).
+modeller ona infra/litellm/config.prod.yaml'da litellm_credential_name ile bağlanır. Bu uçlara
+yalnızca bu adapter'ın kendi anahtarı ulaşabilir (infra/litellm/keys.py).
 """
 
 import hashlib

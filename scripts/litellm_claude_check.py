@@ -2,7 +2,7 @@
 
 LiteLLM, firmanın tanımadığı bir alanı görünce isteği göndermeden reddeder. Önbellek işaretini ya
 da token sayılarını farklı iletirse de hata çıkmaz, yalnızca tutar yanlış olur. Burada servisin
-gerçekten gönderdiği gövdeyi config.yaml'daki satırla sahte bir firmaya yolluyorum.
+gerçekten gönderdiği gövdeyi config.prod.yaml'daki satırla sahte bir firmaya yolluyorum.
 
 LiteLLM'in sürümünü değiştirince önce yeni kapsayıcıyı açıp bu betiği çalıştırırım. Sonuç TAMAM
 ise aşağıdaki VERIFIED_VERSION'ı yeni sürüme çeviririm. Çevirmezsem testler kırmızı kalır.
@@ -26,7 +26,7 @@ from model_service.domain.message import ChatMessage
 from model_service.domain.usage import TokenUsage
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT / "infra/litellm/config.yaml"
+CONFIG = ROOT / "infra/litellm/config.prod.yaml"
 VERIFIED_VERSION = "1.114.2"
 
 MARK = {"type": "ephemeral"}

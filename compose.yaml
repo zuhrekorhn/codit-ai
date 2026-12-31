@@ -1,5 +1,6 @@
 # Yerel geliştirme ortamı: altyapı parçaları (veritabanı, kuyruk, giriş, izleme).
 # Kullanım ve profiller: infra/README.md
+# Canlıda bunun üstüne compose.prod.yaml biner.
 #
 # Profiller:
 #   (profilsiz)  her zaman açılır: PostgreSQL, Redis, RabbitMQ, dosya deposu (SeaweedFS)
@@ -708,7 +709,7 @@ services:
     restart: unless-stopped
 
   # Kimlik: giriş, kayıt, roller ve token. Kullanım: infra/README.md, "Keycloak" bölümü.
-  # Yerelde geliştirme modunda (start-dev) çalışır. Canlı ortamın ayarları staging'le gelecek.
+  # Yerelde geliştirme modunda (start-dev) çalışır. Canlının farkları compose.prod.yaml'da.
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.3
     profiles: [auth]
@@ -731,8 +732,9 @@ services:
       # master realm'in yönetici hesabı. Yönetim ekranına bununla girilir.
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:?.env dosyasında KEYCLOAK_ADMIN_PASSWORD yok}
-      # Realm ve test kullanıcısı dosyalarındaki ${...} yer tutucuları bunlardan okunur.
-      KEYCLOAK_TEST_USER_PASSWORD: ${KEYCLOAK_TEST_USER_PASSWORD:?.env dosyasında KEYCLOAK_TEST_USER_PASSWORD yok}
+      # Realm ve test kullanıcısı dosyalarındaki ${...} yer tutucuları bunlardan okunur. Test
+      # parolası zorunlu değil, çünkü canlıda o kullanıcılar yok (compose.prod.yaml).
+      KEYCLOAK_TEST_USER_PASSWORD: ${KEYCLOAK_TEST_USER_PASSWORD:-}
       KEYCLOAK_DEV_CLIENT_ENABLED: ${KEYCLOAK_DEV_CLIENT_ENABLED:-false}
       KEYCLOAK_CHAT_CLIENT_SECRET: ${KEYCLOAK_CHAT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_CHAT_CLIENT_SECRET yok}
       KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET: ${KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET:?.env dosyasında KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET yok}
@@ -826,7 +828,9 @@ services:
     ports:
       - "127.0.0.1:4000:4000"
     volumes:
+      # İlk dosya sahte modelleri ekler ve ikincisini okur. Canlıda yalnızca ikincisi var.
       - ./infra/litellm/config.yaml:/app/config.yaml:ro
+      - ./infra/litellm/config.prod.yaml:/app/config.prod.yaml:ro
     healthcheck:
       # İmajda curl yok, Python ile soruyorum. Bu uç anahtar istemez.
       test:

@@ -28,7 +28,7 @@ VIEWER = "proxy_admin_viewer"
 PRICE_LIST_HOURS = 6
 
 KEY_PROVIDERS = ("openai", "anthropic", "google", "deepseek")
-# Bir sağlayıcının anahtar yuvaları, config.yaml'dakilerle aynı. İlk yuvanın eki yok, #903'ten
+# Bir sağlayıcının anahtar yuvaları, config.prod.yaml'dakilerle aynı. İlk yuvanın eki yok, #903'ten
 # önce girilen anahtar orada kalır.
 KEY_SLOTS = ("", "-2", "-3")
 

@@ -299,7 +299,7 @@ def chat_body(
         "stream": True,
         "stream_options": {"include_usage": True},
         # false gönderilmezse OpenAI cevabı kendinde saklayabilir. Alanı tanımayan firmaların
-        # satırlarında LiteLLM onu çıkarır (infra/litellm/config.yaml).
+        # satırlarında LiteLLM onu çıkarır (infra/litellm/config.prod.yaml).
         "store": False,
     }
     # Boş ayar null olarak da gönderilmez, o zaman sağlayıcının varsayılanı geçerli olur.

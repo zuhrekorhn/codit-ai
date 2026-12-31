@@ -28,7 +28,7 @@ FAKE = "http://fake-provider:9000"
 
 
 def _models() -> list[dict[str, Any]]:
-    text = (ROOT / "infra/litellm/config.yaml").read_text(encoding="utf-8")
+    text = (ROOT / "infra/litellm/config.prod.yaml").read_text(encoding="utf-8")
     models: list[dict[str, Any]] = yaml.safe_load(text)["model_list"]
     return models
 
