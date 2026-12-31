@@ -739,10 +739,19 @@ services:
       KEYCLOAK_ACCOUNT_CLIENT_SECRET: ${KEYCLOAK_ACCOUNT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_ACCOUNT_CLIENT_SECRET yok}
       KEYCLOAK_WEB_CLIENT_SECRET: ${KEYCLOAK_WEB_CLIENT_SECRET:?.env dosyasında KEYCLOAK_WEB_CLIENT_SECRET yok}
       KEYCLOAK_PANEL_CLIENT_SECRET: ${KEYCLOAK_PANEL_CLIENT_SECRET:?.env dosyasında KEYCLOAK_PANEL_CLIENT_SECRET yok}
-      # Giden e-postalar yerelde Mailpit'e gider.
-      KEYCLOAK_SMTP_HOST: mailpit
-      KEYCLOAK_SMTP_PORT: "1025"
-      KEYCLOAK_SMTP_FROM: codit@codit.test
+      # Sitenin ve panelin adresleri. Girişten sonra yalnızca buralara dönülür.
+      WEB_URL: ${WEB_URL:?.env dosyasında WEB_URL yok}
+      ADMIN_URL: ${ADMIN_URL:?.env dosyasında ADMIN_URL yok}
+      # Giden e-postalar. Ayar verilmezse yereldeki Mailpit'e gider. Gerçek sağlayıcının
+      # ayarları infra/README.md'de, "Giden e-postalar" bölümünde.
+      KEYCLOAK_SMTP_HOST: ${KEYCLOAK_SMTP_HOST:-mailpit}
+      KEYCLOAK_SMTP_PORT: ${KEYCLOAK_SMTP_PORT:-1025}
+      KEYCLOAK_SMTP_FROM: ${KEYCLOAK_SMTP_FROM:-codit@codit.test}
+      KEYCLOAK_SMTP_AUTH: ${KEYCLOAK_SMTP_AUTH:-false}
+      KEYCLOAK_SMTP_USER: ${KEYCLOAK_SMTP_USER:-}
+      KEYCLOAK_SMTP_PASSWORD: ${KEYCLOAK_SMTP_PASSWORD:-}
+      KEYCLOAK_SMTP_SSL: ${KEYCLOAK_SMTP_SSL:-false}
+      KEYCLOAK_SMTP_STARTTLS: ${KEYCLOAK_SMTP_STARTTLS:-false}
     ports:
       - "127.0.0.1:8080:8080"
     volumes:

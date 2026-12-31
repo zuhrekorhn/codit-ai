@@ -164,9 +164,17 @@ def test_realm_eposta_temasini_ve_gonderen_sunucuyu_secer() -> None:
 
     assert realm["emailTheme"] == "codit"
     # Adresler ortama göre değişir, bu yüzden dosyada yazmaz.
-    assert realm["smtpServer"]["host"] == "${KEYCLOAK_SMTP_HOST}"
-    assert realm["smtpServer"]["port"] == "${KEYCLOAK_SMTP_PORT}"
-    assert realm["smtpServer"]["from"] == "${KEYCLOAK_SMTP_FROM}"
+    assert realm["smtpServer"] == {
+        "host": "${KEYCLOAK_SMTP_HOST}",
+        "port": "${KEYCLOAK_SMTP_PORT}",
+        "from": "${KEYCLOAK_SMTP_FROM}",
+        "fromDisplayName": "Codit AI",
+        "auth": "${KEYCLOAK_SMTP_AUTH}",
+        "user": "${KEYCLOAK_SMTP_USER}",
+        "password": "${KEYCLOAK_SMTP_PASSWORD}",
+        "ssl": "${KEYCLOAK_SMTP_SSL}",
+        "starttls": "${KEYCLOAK_SMTP_STARTTLS}",
+    }
 
 
 def test_parola_degisince_diger_cihazlardan_cikis_kutusu_isaretli_gelir() -> None:
@@ -178,7 +186,10 @@ def test_parola_degisince_diger_cihazlardan_cikis_kutusu_isaretli_gelir() -> Non
 def test_yerelde_epostalar_mailpite_gider_ve_disaridan_okunamaz() -> None:
     services = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))["services"]
 
-    assert services["keycloak"]["environment"]["KEYCLOAK_SMTP_HOST"] == "mailpit"
+    # Ayar verilmezse Mailpit kullanılır, sunucuda gerçek sağlayıcının adresi verilir.
+    assert services["keycloak"]["environment"]["KEYCLOAK_SMTP_HOST"] == (
+        "${KEYCLOAK_SMTP_HOST:-mailpit}"
+    )
     # E-postalarda parola sıfırlama bağlantısı var.
     assert services["mailpit"]["ports"] == ["127.0.0.1:8025:8025"]
 

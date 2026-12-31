@@ -163,6 +163,32 @@ async def test_kayit_silinir_zaten_yoksa_hata_vermez(status: int) -> None:
     assert keycloak.deleted
 
 
+async def test_silinen_kisinin_epostasi_yonetici_kaydina_gecmez() -> None:
+    """Keycloak silme kaydına kullanıcı adını yazar, o da e-postadır. Kayıt 20 gün daha durur."""
+    keycloak = Keycloak()
+
+    await _provider(keycloak).erase("kc-1")
+
+    assert keycloak.deleted
+    assert keycloak.updates == [
+        {
+            "username": "kc-1@silindi.invalid",
+            "email": "kc-1@silindi.invalid",
+            "attributes": {"locale": ["tr"]},
+        }
+    ]
+
+
+async def test_epostasi_degistirilemeyen_kayit_silinmez() -> None:
+    keycloak = Keycloak()
+    keycloak.put_status = 500
+
+    with pytest.raises(IdentityProviderUnavailableError):
+        await _provider(keycloak).erase("kc-1")
+
+    assert not keycloak.deleted
+
+
 async def test_kayit_silinemezse_sonra_denenecegi_anlasilir() -> None:
     keycloak = Keycloak()
     keycloak.delete_status = 403

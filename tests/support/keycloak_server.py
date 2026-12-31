@@ -107,6 +107,13 @@ def realm_file() -> dict[str, Any]:
         "KEYCLOAK_SMTP_HOST": "127.0.0.1",
         "KEYCLOAK_SMTP_PORT": "1025",
         "KEYCLOAK_SMTP_FROM": "codit@codit.test",
+        "KEYCLOAK_SMTP_AUTH": "false",
+        "KEYCLOAK_SMTP_USER": "",
+        "KEYCLOAK_SMTP_PASSWORD": "",
+        "KEYCLOAK_SMTP_SSL": "false",
+        "KEYCLOAK_SMTP_STARTTLS": "false",
+        "WEB_URL": "http://localhost:3000",
+        "ADMIN_URL": "http://localhost:3002",
     }
 
     def read(path: Path) -> dict[str, Any]:

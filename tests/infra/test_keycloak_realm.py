@@ -6,10 +6,12 @@ Token'da çağıranın adı (azp) yazar ve hedef (aud) codit-api olur.
 """
 
 import json
+from datetime import timedelta
 from pathlib import Path
 from typing import Any
 
 import pytest
+from account_service.domain.deletion import IDENTITY_KEPT_FOR
 
 REALM = Path(__file__).resolve().parents[2] / "infra" / "keycloak" / "realm" / "codit-realm.json"
 # Diğer servisleri çağıran istemciler. Adı servisin adıdır, token'ı bizim servislerde geçer.
@@ -129,13 +131,14 @@ def test_arayuz_istemcisi_sirla_ve_pkce_ile_giris_yapar(client_id: str, secret: 
 
 @pytest.mark.parametrize(
     ("client_id", "url"),
-    [("codit-web", "http://localhost:3000"), ("codit-admin", "http://localhost:3002")],
+    [("codit-web", "${WEB_URL}"), ("codit-admin", "${ADMIN_URL}")],
 )
 def test_giris_yalnizca_tek_bir_adrese_doner(client_id: str, url: str) -> None:
     """Yıldızlı bir adres, giriş kodunun sitedeki başka bir sayfaya gitmesine izin verirdi."""
     client = _client(client_id)
 
     assert client["redirectUris"] == [f"{url}/auth/callback"]
+    assert client["baseUrl"] == f"{url}/"
     # Keycloak'a tarayıcı değil arayüzün sunucusu istek atar, CORS izni gerekmez.
     assert client["webOrigins"] == []
 
@@ -169,6 +172,25 @@ def test_oturum_7_gun_bos_kalinca_ya_da_30_gunde_biter() -> None:
     assert realm["ssoSessionMaxLifespan"] == 2_592_000
     # Açılırsa iki sekme aynı anda yenileyince kullanıcı dışarı atılabilir (ADR 0012).
     assert realm["revokeRefreshToken"] is False
+
+
+def test_realm_dosyasinda_hicbir_ortamin_adresi_yazmaz() -> None:
+    """Sunucunun adresi yerelinkinden farklı. Dosyada kalan yerel adres canlıda girişi bozar."""
+    text = REALM.read_text(encoding="utf-8")
+
+    assert "localhost" not in text
+    assert "127.0.0.1" not in text
+
+
+def test_yonetici_islemleri_ayrintisiyla_20_gun_saklanir() -> None:
+    """Kayıtta üyenin e-postası da olur. Silinen hesabın 25 günlük sözünden önce silinmeli."""
+    realm = _realm()
+
+    assert realm["adminEventsEnabled"] is True
+    # Ayrıntı olmasaydı yetkinin verildiği görünür, hangi yetki olduğu görünmezdi.
+    assert realm["adminEventsDetailsEnabled"] is True
+    assert realm["attributes"]["adminEventsExpiration"] == "1728000"
+    assert timedelta(seconds=1_728_000) < IDENTITY_KEPT_FOR
 
 
 def test_giris_sayfasi_turkce() -> None:
