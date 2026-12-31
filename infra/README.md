@@ -176,11 +176,11 @@ docker compose exec redis redis-cli ping
 
 Servisler birbirine haberlerini (olayları) RabbitMQ üzerinden gönderir. Kuyrukların düzeni `infra/rabbitmq/definitions.json` dosyasında yazılı. Düzenin neden böyle olduğu `contracts/events/README.md` içindeki "RabbitMQ düzeni" bölümünde anlatılıyor.
 
-Servislerin bağlandığı adres `127.0.0.1:5672`. Kullanıcı adı `codit`, parolası `.env`'deki `RABBITMQ_PASSWORD`.
+RabbitMQ'nun adresi `127.0.0.1:5672`. Her servis kendi adını taşıyan, az yetkili bir kullanıcıyla bağlanır (ör. `chat`). Bu kullanıcı yalnızca kendi kuyruğunu okuyabilir ve yalnızca kendi olay türlerini gönderebilir. Yönetim ekranına giremez, kuyruk açamaz ve silemez. Parolaları `.env`'deki `*_RABBITMQ_PASSWORD` satırlarında, izinleri düzen dosyasında duruyor. Yetkilerin tablosu `contracts/events/README.md` içindeki "Kullanıcılar" bölümünde.
 
-`codit` yönetici kullanıcıdır ve her şeyi yapabilir. Bunun yanında her servisin kendi adını taşıyan, az yetkili bir kullanıcısı var (ör. `chat`). Bu kullanıcı yalnızca kendi kuyruğunu okuyabilir ve yalnızca kendi olay türlerini gönderebilir. Yönetim ekranına giremez, kuyruk açamaz ve silemez. Parolaları `.env`'deki `*_RABBITMQ_PASSWORD` satırlarında, izinleri düzen dosyasında duruyor. Servisler şu an hâlâ `codit` ile bağlanıyor, onları kendi kullanıcılarına #1127'de geçireceğim.
+Her şeyi yapabilen yönetici kullanıcı `codit`, parolası `RABBITMQ_PASSWORD`. Servisler onu kullanmaz.
 
-RabbitMQ'nun tarayıcıdan açılan bir yönetim ekranı var: http://127.0.0.1:15672. Aynı kullanıcı adı ve parolayla girilir. Kuyrukları, içlerindeki olay sayısını ve ölü mektup kuyruklarını buradan görebilirsin.
+RabbitMQ'nun tarayıcıdan açılan bir yönetim ekranı var: http://127.0.0.1:15672. `codit` kullanıcısıyla girilir. Kuyrukları, içlerindeki olay sayısını ve ölü mektup kuyruklarını buradan görebilirsin.
 
 Kullanıcıları ve düzeni RabbitMQ'ya `rabbitmq-setup` adlı küçük bir adım yüklüyor (`infra/rabbitmq/setup.sh`). Bu adım RabbitMQ açıldıktan sonra bir kez çalışıyor ve kapanıyor. Bu yüzden `docker compose ps -a` çıktısında onu "Exited (0)" olarak görmen normal. Düzen dosyasını ya da servislerin parolasını değiştirdikten sonra yeni hâlini yüklemek için:
 
@@ -386,7 +386,7 @@ Eşikleri #342'deki alarmlar için de kullanacağım.
 docker compose exec rabbitmq rabbitmq-plugins enable rabbitmq_shovel_management
 ```
 
-Sonra RabbitMQ ekranında `.dlq` ile biten kuyruğa girerim ve "Move messages" bölümüne asıl kuyruğun adını yazarım (ör. `billing.events`). Bütün mesajlar taşınır. Daha önce işlenmiş bir olay varsa servis onu kimliğinden tanır ve ikinci kez saymaz.
+Sonra RabbitMQ ekranında `.dlq` ile biten kuyruğa girerim ve "Move messages" bölümüne asıl kuyruğun adını yazarım (ör. `billing.events`). Bütün mesajlar taşınır. Worker'ın log'unda `consumer.wrong_sender` varsa önce nedenini bulurum, çünkü o olayı beklenmeyen bir servis göndermiştir ve taşınsa da işlenmez. Daha önce işlenmiş bir olay varsa servis onu kimliğinden tanır ve ikinci kez saymaz.
 
 Ölçüm gelmiyorsa kart kırmızı zeminde "Veri yok" yazar, çünkü bu "sorun yok" anlamına gelmez. Pano yalnızca bakınca gösterir, kendiliğinden haber vermez. Alarmı #342'de ekleyeceğim.
 
@@ -892,7 +892,7 @@ uv run python scripts/smoke_check.py
 | Gateway | `127.0.0.1:8000`'e gelen istek doğru servise ulaşıyor mu? Uç henüz yazılmamış olabilir. Betik yalnızca cevabın Traefik'ten değil servisten geldiğine bakar. |
 | Docker ağı | chat konteynerinin içinden LiteLLM'e, Keycloak'a ve dört servisin `/ready` ucuna ulaşılıyor mu? `/ready` her servisin kendi veritabanına ve Redis'e ulaştığını da gösterir. |
 | Keycloak | chat kendi istemci sırrıyla servis token'ı alabiliyor mu? |
-| RabbitMQ | `codit.events` exchange'i kurulu mu, `account-worker`, `chat-worker`, `model-worker` ve `usage-worker` bağlı mı? |
+| RabbitMQ | `codit.events` exchange'i kurulu mu, altı worker da kendi kullanıcısıyla bağlı mı? |
 
 Bir kontrol bile düşerse betik 1 koduyla kapanır. Hangi parçanın neden düştüğünü satırın kendisi söyler. Ayrıntı için `docker compose logs <parça>` kullanılır. Parçaları açtıktan hemen sonra çalıştırınca worker'lar RabbitMQ'ya henüz bağlanmamış olabilir. O zaman birkaç saniye sonra tekrar çalıştırmak yeter.
 
@@ -979,6 +979,7 @@ Kuralım şu: yeni bir alanı önce gönderen servisi güncellerim, sonra okuyan
 | `billing.events` kuyruğuna `model.tried` bağlandı (#830) | `billing-worker` | `rabbitmq-setup` | Eski `billing-worker` bu olayı tanımaz, olay ölü mektup kuyruğuna düşer. |
 | Kredi oranı (`credits_per_usd`, #958) | `billing` | `web` ve `admin` | Yeni arayüz eski `billing`'den oranı alamaz, krediler okunmaz. Yalnızca `billing` yenilenmişken eski panelden kredi verilemez, istek `422` alır. |
 | Planlar ve ek paketler (#324) | `billing` | `admin` | Yeni panelin Abonelik paketleri sayfası uçları bulamaz ve paketlerin okunamadığını yazar. |
+| Servislerin kendi RabbitMQ kullanıcısı (#1127) | `rabbitmq-setup` | bütün worker'lar birlikte | Kullanıcısı açılmamış worker bağlanamaz. Eski worker'ın gönderdiği olayda gönderenin adı yoktur, yeni worker onu ölü mektup kuyruğuna ayırır. |
 | Üye engelleme (`blocked_at`, #368) | `account` ile `account-worker` | `admin` | Yeni panel eski `account`'tan bu alanı alamaz ve herkesi engelli gösterir. |
 
 `usage` bu alan olmadan gelen olayı da kabul eder, onun sırası önemli değildir. Yalnızca migration'ı servisten önce çalışmalıdır. Canlıya ilk çıkıştan sonra böyle bir değişiklik yaparsam bu tabloya bir satır eklerim.

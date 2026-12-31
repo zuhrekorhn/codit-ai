@@ -17,6 +17,7 @@ import logging
 import uuid
 from datetime import UTC, datetime, timedelta
 from typing import Any, Literal
+from urllib.parse import unquote, urlsplit
 
 import aio_pika
 from aio_pika.abc import AbstractExchange
@@ -72,7 +73,11 @@ def _envelope(row: Row[Any], producer: Producer) -> dict[str, Any]:
 
 
 async def _publish(
-    exchange: AbstractExchange, row: Row[Any], producer: Producer, tracer: trace.Tracer
+    exchange: AbstractExchange,
+    row: Row[Any],
+    producer: Producer,
+    user_id: str | None,
+    tracer: trace.Tracer,
 ) -> None:
     # Gönderim adımı, olayı yazan isteğin izinin devamıdır. Mesajın traceparent
     # başlığı bu adımı gösterir, dinleyen servis izi oradan sürdürür.
@@ -98,6 +103,7 @@ async def _publish(
             message_id=str(row.id),
             type=row.event_type,
             app_id=producer,
+            user_id=user_id,
             timestamp=row.created_at,
             # İzleme kurulmamışsa gönderim adımı geçersizdir, kutudaki iz aynen gider.
             headers={"traceparent": headers.get("traceparent", row.traceparent)},
@@ -113,6 +119,7 @@ async def relay_once(
     exchange: AbstractExchange,
     *,
     producer: Producer,
+    user_id: str | None = None,
     tracer: trace.Tracer = _tracer,
 ) -> int:
     """Tek bir tur: sırası gelen türün olaylarını gönderir ve gönderilen olay sayısını döner.
@@ -125,6 +132,9 @@ async def relay_once(
     aralıklarla, en geç dakikada bir yeniden denenir. Beklerken turda yer tutmaz, bu yüzden
     arkasındaki olayları durdurmaz. Relay hiçbir olaydan vazgeçmez: RabbitMQ uzun süre
     kapalı kaldığında da olaylar gidemez, ama sorun olaylarda değildir.
+
+    user_id bağlanan RabbitMQ kullanıcısının adıdır. Dinleyen servis göndereni bu addan tanır
+    ve adı olmayan olayı işlemez (consumer.py). RabbitMQ başka bir adı kabul etmez.
 
     Exchange'in kanalı on_return_raises=True ile açılmış olmalı. Yoksa RabbitMQ'nun
     geri çevirdiği (hiçbir kuyruğa gitmeyen) olay hata sayılmaz ve kaybolur.
@@ -147,7 +157,7 @@ async def relay_once(
             return 0
 
         results = await asyncio.gather(
-            *(_publish(exchange, row, producer, tracer) for row in rows),
+            *(_publish(exchange, row, producer, user_id, tracer) for row in rows),
             return_exceptions=True,
         )
         sent = []
@@ -203,6 +213,7 @@ async def run_relay(
     turda yeniden denenir. RabbitMQ bağlantısı koparsa aio-pika kendisi yeniden bağlanır.
     Bir tur turn_timeout'u aşarsa RelayStuckError fırlatılır ve süreç kapanır.
     """
+    user_id = unquote(urlsplit(url).username or "") or None
     connection = await aio_pika.connect_robust(url, timeout=CONFIRM_TIMEOUT_SECONDS)
     async with connection:
         # on_return_raises: hiçbir kuyruğa gitmeyen olay hata olur, sessizce kaybolmaz.
@@ -213,7 +224,8 @@ async def run_relay(
         while not stop.is_set():
             try:
                 sent = await asyncio.wait_for(
-                    relay_once(engine, table, target, producer=producer), turn_timeout
+                    relay_once(engine, table, target, producer=producer, user_id=user_id),
+                    turn_timeout,
                 )
                 task_succeeded("outbox_relay")
             except TimeoutError as error:

@@ -38,7 +38,11 @@ async def queue(rabbitmq_url: str) -> AsyncIterator[AbstractQueue]:
 
 
 async def test_worker_olayi_isler_temizlik_yapar_ve_durur(
-    engine: AsyncEngine, empty_database_url: str, rabbitmq_url: str, queue: AbstractQueue
+    engine: AsyncEngine,
+    empty_database_url: str,
+    rabbitmq_url: str,
+    queue: AbstractQueue,
+    test_sender: str,
 ) -> None:
     past = datetime.now(UTC) - timedelta(hours=1)
     async with engine.begin() as connection:
@@ -55,7 +59,9 @@ async def test_worker_olayi_isler_temizlik_yapar_ve_durur(
             )
         )
     body = (EXAMPLES / "user.deleted.v1" / "valid.json").read_bytes()
-    await queue.channel.default_exchange.publish(aio_pika.Message(body), routing_key=queue.name)
+    await queue.channel.default_exchange.publish(
+        aio_pika.Message(body, user_id=test_sender), routing_key=queue.name
+    )
     settings = BillingWorkerSettings.model_validate(
         {"BILLING_DATABASE_URL": empty_database_url, "RABBITMQ_URL": rabbitmq_url}
     )

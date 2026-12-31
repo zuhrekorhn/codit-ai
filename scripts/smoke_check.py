@@ -188,6 +188,15 @@ def check_service_token() -> str:
     return "chat servis token'ı aldı"
 
 
+def missing_workers(connections: list[dict[str, Any]]) -> list[str]:
+    """Kendi RabbitMQ kullanıcısıyla (ör. chat-worker için chat) bağlı olmayan worker'lar."""
+    found = {
+        (item.get("client_properties", {}).get("connection_name"), item.get("user"))
+        for item in connections
+    }
+    return [name for name in WORKERS if (name, name.removesuffix("-worker")) not in found]
+
+
 def check_rabbitmq() -> str:
     password = read_env_value(ENV_FILE, "RABBITMQ_PASSWORD")
     auth = base64.b64encode(f"codit:{password}".encode()).decode()
@@ -196,10 +205,9 @@ def check_rabbitmq() -> str:
     if json.loads(body).get("name") != "codit.events":
         raise CheckError("codit.events exchange'i yok, rabbitmq-setup çalışmamış")
     _, _, body = _get(f"{RABBITMQ_API}/connections", headers)
-    names = [item.get("client_properties", {}).get("connection_name") for item in json.loads(body)]
-    missing = [worker for worker in WORKERS if worker not in names]
+    missing = missing_workers(json.loads(body))
     if missing:
-        raise CheckError(f"RabbitMQ'ya bağlı değil: {', '.join(missing)}")
+        raise CheckError(f"RabbitMQ'ya kendi kullanıcısıyla bağlı değil: {', '.join(missing)}")
     return f"codit.events kurulu, {', '.join(WORKERS)} bağlı"
 
 

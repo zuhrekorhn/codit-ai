@@ -22,7 +22,12 @@ import aio_pika
 import pytest
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractQueue
 from aio_pika.exceptions import DeliveryError
-from codit_platform.consumer import Event, processed_events_table, run_consumer
+from codit_platform.consumer import (
+    EVENT_PRODUCERS,
+    Event,
+    processed_events_table,
+    run_consumer,
+)
 from codit_platform.db import NAMING_CONVENTION, create_engine
 from sqlalchemy import MetaData, func, select
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
@@ -48,6 +53,11 @@ processed = processed_events_table(metadata)
 def anyio_backend() -> tuple[str, dict[str, Any]]:
     # psycopg'nin async hali Windows'un varsayılan olay döngüsüyle çalışmaz.
     return "asyncio", {"loop_factory": asyncio.SelectorEventLoop}
+
+
+@pytest.fixture(autouse=True)
+def _sender(test_sender: str) -> None:
+    """Olaylar codit kullanıcısıyla gönderilir, bu dosyada her türün yayınlayanı odur."""
 
 
 @pytest.fixture
@@ -111,9 +121,9 @@ async def broker(rabbitmq_url: str, extra_arguments: dict[str, Any]) -> AsyncIte
         await dlx.delete()
 
 
-async def _publish(broker: Broker, body: bytes) -> None:
+async def _publish(broker: Broker, body: bytes, sender: str | None = "codit") -> None:
     await broker.channel.default_exchange.publish(
-        aio_pika.Message(body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT),
+        aio_pika.Message(body, delivery_mode=aio_pika.DeliveryMode.PERSISTENT, user_id=sender),
         routing_key=broker.queue.name,
     )
 
@@ -305,6 +315,37 @@ async def test_bozuk_olay_beklemeden_dlqya_duser(
     assert dead.body == b"{bozuk"
     assert dead.headers["x-first-death-reason"] == "rejected"
     assert calls == 0
+
+
+@pytest.mark.parametrize("sender", ["codit", None])
+async def test_yayinlayani_olmayan_kullanicinin_olayi_islenmez(
+    engine: AsyncEngine,
+    broker: Broker,
+    rabbitmq_url: str,
+    monkeypatch: pytest.MonkeyPatch,
+    sender: str | None,
+) -> None:
+    # Olayı codit gönderiyor, ama hesabın silindiğini yalnızca account söyleyebilir.
+    # Gönderenin adı hiç yazılmamışsa da olay kabul edilmez.
+    monkeypatch.setitem(EVENT_PRODUCERS, "user.deleted", "account")
+    calls = 0
+
+    async def handler(session: AsyncSession, event: Event) -> None:
+        nonlocal calls
+        calls += 1
+
+    stop = asyncio.Event()
+    task = _start(engine, broker, rabbitmq_url, handler, stop)
+    body = _body()
+    await _publish(broker, body, sender)
+    dead = await _get(broker.dead)
+    stop.set()
+    await asyncio.wait_for(task, 10)
+
+    assert dead.body == body
+    assert calls == 0
+    # Kimlik kaydedilseydi account'un aynı kimlikli gerçek olayı atlanırdı.
+    assert await _count(engine) == 0
 
 
 async def test_beklenmeyen_hatada_da_olay_cevapsiz_kalmaz(

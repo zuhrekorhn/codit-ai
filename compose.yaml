@@ -267,7 +267,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
       ACCOUNT_DATABASE_URL: postgresql+psycopg://account_app:${ACCOUNT_APP_DB_PASSWORD}@postgres:5432/account
-      RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=account-worker
+      RABBITMQ_URL: amqp://account:${ACCOUNT_RABBITMQ_PASSWORD}@rabbitmq:5672/?name=account-worker
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_ACCOUNT_CLIENT_SECRET: ${KEYCLOAK_ACCOUNT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_ACCOUNT_CLIENT_SECRET yok}
     # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
@@ -360,7 +360,7 @@ services:
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
       MODEL_DATABASE_URL: postgresql+psycopg://model_app:${MODEL_APP_DB_PASSWORD}@postgres:5432/model
       MODEL_REDIS_URL: redis://:${REDIS_PASSWORD}@redis:6379/0
-      RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=model-worker
+      RABBITMQ_URL: amqp://model:${MODEL_RABBITMQ_PASSWORD}@rabbitmq:5672/?name=model-worker
       LITELLM_URL: http://litellm:4000
       LITELLM_MODEL_KEY: ${LITELLM_MODEL_KEY:?.env dosyasında LITELLM_MODEL_KEY yok}
       MODEL_PRICE_UPDATES: ${MODEL_PRICE_UPDATES:-true}
@@ -435,7 +435,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
       USAGE_DATABASE_URL: postgresql+psycopg://usage_app:${USAGE_APP_DB_PASSWORD}@postgres:5432/usage
-      RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=usage-worker
+      RABBITMQ_URL: amqp://usage:${USAGE_RABBITMQ_PASSWORD}@rabbitmq:5672/?name=usage-worker
     # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
     healthcheck:
       disable: true
@@ -493,7 +493,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
       BILLING_DATABASE_URL: postgresql+psycopg://billing_app:${BILLING_APP_DB_PASSWORD}@postgres:5432/billing
-      RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=billing-worker
+      RABBITMQ_URL: amqp://billing:${BILLING_RABBITMQ_PASSWORD}@rabbitmq:5672/?name=billing-worker
     # İmajdaki sağlık kontrolü API'nin /health ucuna bakar. Worker'da HTTP yok.
     healthcheck:
       disable: true
@@ -584,7 +584,7 @@ services:
       LOG_LEVEL: ${LOG_LEVEL:-INFO}
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-lgtm:4318
       MEDIA_JOBS_DATABASE_URL: postgresql+psycopg://media_jobs_app:${MEDIA_JOBS_APP_DB_PASSWORD}@postgres:5432/media_jobs
-      RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=media-jobs-worker
+      RABBITMQ_URL: amqp://media-jobs:${MEDIA_JOBS_RABBITMQ_PASSWORD}@rabbitmq:5672/?name=media-jobs-worker
       # Süpürülen işin rezervi billing'den media-jobs'un servis token'ıyla iptal edilir.
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET: ${KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET:?.env dosyasında KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET yok}
@@ -682,7 +682,7 @@ services:
       # Parolalar token_urlsafe ile üretildiği için adrese olduğu gibi yazılabilir.
       CHAT_DATABASE_URL: postgresql+psycopg://chat_app:${CHAT_APP_DB_PASSWORD}@postgres:5432/chat
       # ?name= bağlantının adıdır. RabbitMQ yönetim ekranında ve smoke_check.py'de bu adla görünür.
-      RABBITMQ_URL: amqp://codit:${RABBITMQ_PASSWORD}@rabbitmq:5672/?name=chat-worker
+      RABBITMQ_URL: amqp://chat:${CHAT_RABBITMQ_PASSWORD}@rabbitmq:5672/?name=chat-worker
       # Bekçi görev, kapattığı cevabın harcamasını model'e chat'in servis token'ıyla sorar.
       KEYCLOAK_URL: http://keycloak:8080
       KEYCLOAK_CHAT_CLIENT_SECRET: ${KEYCLOAK_CHAT_CLIENT_SECRET:?.env dosyasında KEYCLOAK_CHAT_CLIENT_SECRET yok}

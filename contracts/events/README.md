@@ -203,7 +203,7 @@ RabbitMQ olayı ölü mektup kuyruğuna taşırken de kaybetmez (karar 2026-12-3
 - Kuyruklara uzunluk sınırı koymadım. Sınır dolsaydı RabbitMQ yeni olayları da geri çevirirdi.
 - Policy'yi `at-most-once`'a geri almak, o sırada taşınmayı bekleyen olayları siler. Geri almadan önce ölü mektup kuyruklarının çalıştığına bakmak gerekir.
 
-Bazı olaylar hiç işlenemez. Gövdesi JSON değilse, zarfı sözleşmeye uymuyorsa ya da servisin o olay türü için işleyicisi yoksa olayı tekrar denemenin anlamı yok. Servis böyle bir olayı kuyruğa geri koymaz, doğrudan ölü mektup kuyruğuna gönderir. Kimliği (`event_id`) daha önce başka türde bir olayda kullanılmış olay da oraya gider. O olayı tekrar sayıp atlasaydım, bir servis gördüğü bir kimliği kendi olayında kullanarak asıl olayın işlenmesini engelleyebilirdi. İşleyici de bir olayın hiç işlenemeyeceğini bildirebilir. O olay da beklemeden ölü mektup kuyruğuna gider.
+Bazı olaylar hiç işlenemez. Gövdesi JSON değilse, zarfı sözleşmeye uymuyorsa ya da servisin o olay türü için işleyicisi yoksa olayı tekrar denemenin anlamı yok. Servis böyle bir olayı kuyruğa geri koymaz, doğrudan ölü mektup kuyruğuna gönderir. Olayı, türünü yayınlayan servis göndermemişse de oraya gider (aşağıda, "Kullanıcılar"). Kimliği (`event_id`) daha önce başka türde bir olayda kullanılmış olay da oraya gider. O olayı tekrar sayıp atlasaydım, bir servis gördüğü bir kimliği kendi olayında kullanarak asıl olayın işlenmesini engelleyebilirdi. İşleyici de bir olayın hiç işlenemeyeceğini bildirebilir. O olay da beklemeden ölü mektup kuyruğuna gider.
 
 Geri konan olay hemen tekrar verilmez. Bekleme her denemede 15 saniye uzar:
 
@@ -228,7 +228,28 @@ Bir işleyici en fazla 30 saniye çalışır. Süre dolarsa olay işlenemedi say
 
 ### Kullanıcılar
 
-Şimdilik bütün servisler RabbitMQ'ya aynı kullanıcıyla bağlanıyor. Yayına çıkmadan önce her servise ayrı bir kullanıcı açacağım. O kullanıcı yalnızca `codit.events`'e yazabilecek ve yalnızca kendi kuyruğunu okuyabilecek.
+Her servis RabbitMQ'ya kendi kullanıcısıyla bağlanır (karar 2026-12-31, #1117). Kullanıcının adı servisin adıdır. Yalnızca kendi kuyruğunu okuyabilir ve yalnızca kendi olay türlerini gönderebilir:
+
+| Kullanıcı | Gönderebildiği olaylar | Okuduğu kuyruk |
+| --- | --- | --- |
+| `account` | `user.registered`, `user.deleted` | `account-worker.alive` |
+| `chat` | `message.completed`, `message.failed`, `conversation.purged`, `conversation.files_attached` | `chat.events` |
+| `model` | `model.tried` | `model-worker.alive` |
+| `media-jobs` | `media.completed`, `media.failed` | `media-jobs.events` |
+| `billing` | yok | `billing.events` |
+| `usage` | yok | `usage.events` |
+
+Bu kullanıcılar kuyruk ya da bağlantı açamaz ve silemez. Ölü mektup kuyruklarını da okuyamaz. İzinler `infra/rabbitmq/definitions.json` dosyasında yazılı. Bir test onları şemalardaki `producer` değeriyle karşılaştırıyor. Her şeyi yapabilen `codit` kullanıcısını yalnızca kurulum adımı, yönetim ekranı ve `scripts/smoke_check.py` kullanıyor.
+
+RabbitMQ gönderirken mesajın routing key'ine bakar, gövdedeki `event_type`'a bakmaz. İzinler tek başına yetseydi `model`, `model.tried` etiketiyle içinde `user.deleted` yazan bir olay gönderebilirdi. Bu yüzden dinleyen servis göndereni de denetler:
+
+- Yayınlayan servis bağlandığı kullanıcının adını mesajın `user_id` alanına yazar. RabbitMQ bu adı bağlantıyla karşılaştırır ve başka bir ad yazılmış mesajı kabul etmez.
+- Dinleyen servis `user_id`'yi o olay türünü yayınlaması gereken servisle karşılaştırır. Ad farklıysa ya da boşsa olayı işlemez, doğrudan ölü mektup kuyruğuna gönderir ve log'a `consumer.wrong_sender` yazar.
+- Olay ölü mektup kuyruğuna düşerken ve elle geri taşınırken `user_id` değişmez. Geri taşınan gerçek bir olay bu yüzden yine işlenir.
+
+Yeni bir olay türü eklerken şemasıyla birlikte iki yeri daha güncelliyorum. Biri düzen dosyasındaki izin, diğeri `libs/platform`'daki `EVENT_PRODUCERS` listesi. Biri eksik kalırsa testler kırmızı olur. Bir türü kaldırırken iznini aynı sürümde kaldırmıyorum, çünkü eski sürüm onu hâlâ gönderiyor olabilir. İzni bir sonraki sürümde kaldırıyorum.
+
+Bu düzen her şeyi engellemiyor. Ele geçirilen bir servis kendi olaylarını yine gönderebilir. Örneğin `account` herhangi bir kullanıcı için `user.deleted` gönderebilir. Çok sayıda olay göndererek diski doldurması da mümkün.
 
 ## Sürümler
 

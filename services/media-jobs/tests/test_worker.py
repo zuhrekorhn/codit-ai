@@ -176,6 +176,7 @@ async def test_worker_hesap_silme_olayini_dinler(
     rabbitmq_url: str,
     broker: tuple[str, AbstractQueue, str],
     storage: Storage,
+    test_sender: str,
 ) -> None:
     exchange, _, inbox = broker
     workspace_id = uuid.uuid4()
@@ -191,7 +192,8 @@ async def test_worker_hesap_silme_olayini_dinler(
             channel = await connection.channel()
             target = await channel.get_exchange(exchange)
             await target.publish(
-                aio_pika.Message(json.dumps(event).encode()), routing_key="user.deleted"
+                aio_pika.Message(json.dumps(event).encode(), user_id=test_sender),
+                routing_key="user.deleted",
             )
         closed = None
         for _ in range(100):

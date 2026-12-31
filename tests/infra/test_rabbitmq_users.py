@@ -5,10 +5,12 @@ Beklenen yetkiler olay şemalarından ve worker'ların kodundan gelir (rabbitmq_
 """
 
 import asyncio
+import json
 import os
 import secrets
 import subprocess
 import time
+import uuid
 from collections.abc import AsyncIterator, Iterator
 from pathlib import Path
 from typing import Any
@@ -18,10 +20,12 @@ import pytest
 import yaml
 from aio_pika.abc import AbstractChannel, AbstractConnection, AbstractIncomingMessage
 from aio_pika.exceptions import ProbableAuthenticationError
-from aiormq.exceptions import ChannelAccessRefused
+from aiormq.exceptions import ChannelAccessRefused, ChannelPreconditionFailed
+from codit_platform.consumer import Event, processed_events_table, run_consumer
 from codit_platform.db import NAMING_CONVENTION, create_engine
 from codit_platform.outbox import outbox_table, write_event
 from codit_platform.outbox_relay import run_relay
+from codit_platform.worker_alive import run_alive
 from rabbitmq_layout import PRODUCERS, QUEUES, SERVICE_QUEUES
 from sqlalchemy import MetaData, select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -227,3 +231,79 @@ async def test_yetkisiz_olay_relay_in_diger_olaylarini_durdurmaz(
     await engine.dispose()
 
     assert left == ["user.deleted"]
+
+
+async def test_baska_servisin_olayini_taklit_eden_olay_islenmez(
+    container: str, empty_database_url: str
+) -> None:
+    # RabbitMQ yalnızca etikete bakar, model kendi etiketiyle her içeriği gönderebilir.
+    # Hesabın silindiğini söyleyen gerçek olay account'tan, taklidi model'den geliyor.
+    metadata = MetaData(naming_convention=NAMING_CONVENTION)
+    outbox, processed = outbox_table(metadata), processed_events_table(metadata)
+    engine = create_engine(empty_database_url)
+    async with engine.begin() as connection:
+        await connection.run_sync(metadata.create_all)
+    async with AsyncSession(engine) as session, session.begin():
+        await write_event(session, outbox, event_type="user.deleted", event_version=1, payload={})
+    forged = {
+        "event_id": str(uuid.uuid4()),
+        "event_type": "user.deleted",
+        "event_version": 1,
+        "occurred_at": "2026-12-31T00:00:00Z",
+        "producer": "account",
+        "trace_id": "0" * 31 + "1",
+        "payload": {},
+    }
+    async with await aio_pika.connect(_url(container, "model", _password("model"))) as model:
+        channel = await model.channel()
+        exchange = await channel.get_exchange("codit.events", ensure=False)
+        message = aio_pika.Message(json.dumps(forged).encode(), user_id="model")
+        await exchange.publish(message, "model.tried", timeout=10)
+        # Adını account diye yazarsa RabbitMQ olayı almaz.
+        message.user_id = "account"
+        with pytest.raises(ChannelPreconditionFailed):
+            await exchange.publish(message, "model.tried", timeout=10)
+
+    handled: list[str] = []
+    done = asyncio.Event()
+
+    async def delete_account(session: AsyncSession, event: Event) -> None:
+        handled.append(str(event.event_id))
+        done.set()
+
+    stop = asyncio.Event()
+    account, usage = (_url(container, name, _password(name)) for name in ("account", "usage"))
+    async with asyncio.timeout(30), asyncio.TaskGroup() as tasks:
+        tasks.create_task(run_relay(engine, outbox, producer="account", url=account, stop=stop))
+        tasks.create_task(run_alive(queue=SERVICE_QUEUES["account"], url=account, stop=stop))
+        tasks.create_task(
+            run_consumer(
+                engine,
+                processed,
+                queue=SERVICE_QUEUES["usage"],
+                url=usage,
+                handlers={("user.deleted", 1): delete_account},
+                stop=stop,
+            )
+        )
+        await _wait_in_dead_letters(container, "usage.events.dlq", forged["event_id"])
+        await done.wait()
+        stop.set()
+    async with AsyncSession(engine) as session:
+        real = str(await session.scalar(select(outbox.c.id)))
+    await engine.dispose()
+
+    assert handled == [real]
+
+
+async def _wait_in_dead_letters(container: str, queue: str, event_id: object) -> None:
+    """Olay ölü mektup kuyruğuna düşene kadar bekler. Kuyruğu yalnızca codit okuyabilir."""
+    url = _url(container, "codit", "-RABBITMQADMIN_PASSWORD")
+    async with await aio_pika.connect(url) as connection:
+        source = await (await connection.channel()).get_queue(queue, ensure=False)
+        while True:
+            message = await source.get(no_ack=True, fail=False)
+            if message is None:
+                await asyncio.sleep(0.1)
+            elif json.loads(message.body).get("event_id") == event_id:
+                return
