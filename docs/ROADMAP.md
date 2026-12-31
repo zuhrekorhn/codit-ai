@@ -86,7 +86,7 @@ Sunucu gelmeden yerelde bitirebileceğim işler. **10 işten 5'i bitti, 2'si sü
 | 4 | #306 Yöneticiler için iki adımlı giriş | ✅ Bitti. Yöneticiler ilk girişlerinde telefonlarını tanıtacak |
 | 5 | #305 Yöneticiler sayfası ve #341 Sistem sağlığı sayfası | ✅ Bitti. #1078, #1079 ve #1080 de bu işin içindeydi |
 | 6 | #369 Servisler için daha az yetkili ikinci veritabanı kullanıcısı | ✅ Bitti (#1104, #1105). Issue'nun kasa kısmı 8. adımda |
-| 7 | #998 Sunucu hazırlığı: canlı ayarlar, yedekleme ve devir belgesi | 🔄 Sürüyor. 8 PR'a böldüm (#1109–#1116), #1109, #1110, #1111 ve #1112 bitti. **Bu bitince teslim edilebilir** |
+| 7 | #998 Sunucu hazırlığı: canlı ayarlar, yedekleme ve devir belgesi | 🔄 Sürüyor. 8 PR'a böldüm (#1109–#1116), #1109, #1110, #1111, #1112 ve #1113 bitti. **Bu bitince teslim edilebilir** |
 | 8 | #1117 Her servise ayrı RabbitMQ kullanıcısı | ⬜ Bekliyor. Sunucuyu kurmadan önce bitecek (karar 31 Aralık) |
 | 9 | #359 ödeme tabloları, #324 planlar ve #361 ödeme ekranları | ⬜ Bekliyor. Sahte ödeme sayfasıyla deneyeceğim. İlk satıştan önce bir üyenin günlük payını %25'e indireceğim (#966) |
 | 10 | #362 plan değişikliği, #364 gelir ekranı ve #365 bildirim e-postaları | ⬜ Bekliyor. #362'nin iade kısmı ile #364'ün mutabakat ve #365'in kampanya kısmı rafta |
