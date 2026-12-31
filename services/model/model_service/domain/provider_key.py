@@ -11,7 +11,7 @@ KeyProvider = Literal["openai", "anthropic", "google", "deepseek"]
 KEY_PROVIDERS: tuple[KeyProvider, ...] = get_args(KeyProvider)
 
 # Bir sağlayıcının en çok bu kadar anahtarı olur. Her birinin LiteLLM'de kendi yuvası vardır
-# (infra/litellm/config.yaml).
+# (infra/litellm/config.prod.yaml).
 KEY_SLOTS = (1, 2, 3)
 MAX_NAME_LENGTH = 40
 
@@ -55,7 +55,7 @@ class KeySlot:
 
 
 def model_prefix(slot: KeySlot) -> str:
-    """Yuvadaki anahtarla çağrılan modelin LiteLLM'deki öneki (infra/litellm/config.yaml)."""
+    """Yuvadaki anahtarla çağrılan modelin LiteLLM'deki öneki (infra/litellm/config.prod.yaml)."""
     name = "gemini" if slot.provider == "google" else slot.provider
     return name if slot.number == 1 else f"{name}-{slot.number}"
 

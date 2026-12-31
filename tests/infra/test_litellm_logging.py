@@ -6,7 +6,7 @@ from typing import Any
 import yaml
 
 ROOT = Path(__file__).parents[2]
-CONFIG = ROOT / "infra/litellm/config.yaml"
+CONFIG = ROOT / "infra/litellm/config.prod.yaml"
 COMPOSE = ROOT / "compose.yaml"
 # LiteLLM'in ayrıntılı log'u açan bayrakları. DEBUG'da isteğin gövdesi yazılır.
 DEBUG_FLAGS = {"--debug", "--detailed_debug"}

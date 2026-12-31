@@ -49,14 +49,14 @@ Veritabanı açılınca master key sağlayıcı anahtarlarını da değiştirebi
 - Kaldırırken önce sağlayıcının modelleri kapanıyor, sonra anahtar siliniyor. Modellerden biri bir kuraldaysa hiçbir şey değişmiyor.
 
 ### Anahtarın modele bağlanması (#747)
-- Dört sağlayıcının `infra/litellm/config.yaml`'da her anahtar yuvası için bir satırı var. Satırda anahtarın kendisi değil, veritabanındaki adı yazıyor. Yeni bir model eklemek için dosyayı değiştirmek gerekmiyor.
+- Dört sağlayıcının `infra/litellm/config.prod.yaml`'da her anahtar yuvası için bir satırı var. Satırda anahtarın kendisi değil, veritabanındaki adı yazıyor. Yeni bir model eklemek için dosyayı değiştirmek gerekmiyor.
 - Sağlayıcının anahtarı hiçbir kaba ortam değişkeni olarak verilmiyor. Verilseydi LiteLLM kaydı bulamadığında onu kullanırdı ve panelden kaldırılan sağlayıcı çalışmaya devam ederdi.
 - Her satırda resmi adres hem `api_base` hem `base_url` olarak yazıyor. Biri eksikken anahtarın kaydına başka bir adres ekledim ve dört sağlayıcının isteği de oraya gitti. İkisi yazınca hiçbiri gitmedi. `tests/infra/test_litellm_providers.py` bunu denetliyor.
 
 ### Birden fazla anahtar (#903)
 Bir anahtar iptal olunca sağlayıcının bütün modelleri duruyordu. Bu yüzden aynı sağlayıcıya birden fazla anahtar girilebilmesine karar verdim.
 
-- LiteLLM'de her sağlayıcının üç yuvası var. OpenAI'ınkiler `openai`, `openai-2` ve `openai-3`. Bugünkü anahtar ilk yuvada kalıyor. Dördüncü bir anahtar gerekirse `config.yaml`'a ve `keys.py`'ye yuva ekleyeceğim.
+- LiteLLM'de her sağlayıcının üç yuvası var. OpenAI'ınkiler `openai`, `openai-2` ve `openai-3`. Bugünkü anahtar ilk yuvada kalıyor. Dördüncü bir anahtar gerekirse `config.prod.yaml`'a ve `keys.py`'ye yuva ekleyeceğim.
 - Geçici bir LiteLLM 1.114.2 kurup sahte anahtarlarla denedim. Yuvaya anahtar yazınca LiteLLM yeniden başlamadan onu kullandı. Boş ya da geçersiz bir yuva yalnızca kendi isteklerini reddetti, diğer yuvalar çalışmaya devam etti. Model listesi her anahtarın açtığı modelleri yuvanın adıyla ayrı ayrı verdi.
 - Anahtarı `model` servisi seçecek. `chat` yalnızca sohbetin kimliğini gönderecek. `model` anahtarı bu kimlikten hesaplayacak, yani aynı sohbet hep aynı anahtara gidecek. OpenAI'ın önbelleği hesaplar arasında paylaşılmadığı için sohbetin anahtar değiştirmesini istemiyorum.
 - Aynı anahtar iki yuvaya giremez, çünkü iptal olunca ikisi birden durur ve yedek sayılmaz. Anahtarı kaydederken SHA-256 özetini LiteLLM'deki kaydın bilgi alanına yazıyorum ve yeni anahtarı özetlerle karşılaştırıyorum. Özetten anahtara dönülemez. Özeti olmayan eski kaydı LiteLLM'in gösterdiği ilk ve son iki karakterden tanıyorum. Aynı hesabın iki farklı anahtarını ayırt edemiyorum.

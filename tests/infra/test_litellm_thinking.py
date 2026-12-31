@@ -4,7 +4,7 @@ from pathlib import Path
 
 import yaml
 
-CONFIG = Path(__file__).parents[2] / "infra/litellm/config.yaml"
+CONFIG = Path(__file__).parents[2] / "infra/litellm/config.prod.yaml"
 
 
 def test_litellm_dosyasinda_dusunme_ayari_yoktur() -> None:

@@ -30,6 +30,38 @@ Dosya deposunun iki anahtarı (`MEDIA_JOBS_STORAGE_ACCESS_KEY`, `MEDIA_JOBS_STOR
 
 Altı `*_APP_DB_PASSWORD` satırı da 30 Aralık 2026'da eklendi. Eski bir `.env`'e nasıl ekleneceği aşağıdaki "Az yetkili ikinci kullanıcı" bölümünde.
 
+## Canlı ayarlar
+
+Canlıda `compose.yaml`'ın üstüne `compose.prod.yaml` biner. İkinci dosyada yalnızca yerelden farklı olanlar yazıyor. Sunucuda `.env.production.example` dosyası `.env` adıyla kopyalanır ve boş yerleri doldurulur. Hangi dosyaların okunacağı ve hangi parçaların açılacağı da o dosyada yazdığı için komutlar yereldekiyle aynı:
+
+```
+docker compose pull      # IMAGE_TAG'deki sürümün imajlarını indirir
+docker compose up -d
+```
+
+Boş bırakılan her ayar zorunludur. Biri eksikse compose adını söyler ve hiçbir şey açmaz.
+
+| Konu | Yerelde | Canlıda |
+|---|---|---|
+| Servislerin imajı | Bilgisayarda derlenir | GHCR'dan hazır iner. Sürümü `IMAGE_TAG` seçer, commit'in tam numarasıdır |
+| Sahte modeller, `fake-provider`, `model-seed` | Var | Yok. Modelleri ve kuralları yönetici panelden girer |
+| Mailpit | Giden e-postaları yakalar | Yok, gerçek sağlayıcı kullanılır |
+| Test kullanıcıları ve `codit-dev` istemcisi | Var | Yok |
+| İzleme (`otel-lgtm`) | `obs` profilinde | Yok. Canlının izlemesini ayrıca kuracağım |
+| Dosya deposu | SeaweedFS (`weed mini`) | Bu dosyalarda yok, adresi ve anahtarları ayardan gelir (ADR 0016). Hangi depo olacağını henüz seçmedim |
+| Açık portlar | Her parçanın portu bu bilgisayara açık | Yalnızca Traefik (8000) ve Keycloak (8080), ikisi de yalnızca sunucunun kendisine |
+| Log'lar | Sınırı yok | Parça başına en fazla 50 MB |
+
+Site, panel, HTTPS ve Keycloak'ın canlı modu bu dosyada henüz yok, onları #1113'te ekleyeceğim. O iş bitmeden bu ayarla dışarıya açılmam.
+
+Yeni bir ayar ya da parça eklenince `tests/infra/test_compose_prod.py` kırmızı olur. Birleşmiş sonuçta yalnızca izin verilen parçaların ve portların olduğuna, örnek dosyada bütün ayarların yazdığına bakar.
+
+Birleşmiş sonucu sunucuya gitmeden görmek için (Windows'ta da çalışır). Ekrana sırları da yazar:
+
+```
+docker compose --env-file <dosya> config
+```
+
 ## PostgreSQL
 
 Her iş servisinin kendi veritabanı ve o veritabanının sahibi olan kendi kullanıcısı var. Veritabanı ile kullanıcının adı aynıdır: `account`, `chat`, `model`, `billing`, `usage` ve `media_jobs`. Veritabanı adında tire kullanılamadığı için `media-jobs` servisinin veritabanı `media_jobs` adını taşır. Keycloak ve LiteLLM de verisini aynı kuralla kendi `keycloak` ve `litellm` veritabanında tutar.
@@ -624,7 +656,7 @@ $pw = (Select-String -Path .env -Pattern '^KEYCLOAK_DB_PASSWORD=(.*)$').Matches[
 
 ## LiteLLM
 
-LiteLLM model geçididir. `model` servisi metin isteklerini ona gönderir, o da isteği doğru sağlayıcıya iletir. Sağlayıcı anahtarları yalnızca LiteLLM'de durur. Ayarları `infra/litellm/config.yaml` dosyasında. Veritabanında ne tuttuğu, tekrar denemeyi neden yapmadığı ve harcama tavanının nerede durduğu ADR 0010'da anlatılıyor.
+LiteLLM model geçididir. `model` servisi metin isteklerini ona gönderir, o da isteği doğru sağlayıcıya iletir. Sağlayıcı anahtarları yalnızca LiteLLM'de durur. Ayarları ve gerçek modeller `infra/litellm/config.prod.yaml` dosyasında. Yerelde okunan `config.yaml` onu içine alır ve üstüne sahte modelleri ekler. Canlıda yalnızca ilki var, sahte modeller oraya gitmez. Veritabanında ne tuttuğu, tekrar denemeyi neden yapmadığı ve harcama tavanının nerede durduğu ADR 0010'da anlatılıyor.
 
 Dört sağlayıcı tanımlı: OpenAI, Anthropic, Google ve DeepSeek. Anahtarları `.env`'e yazılmaz, panelde Sağlayıcılar sayfasından girilir. Anahtarı girilmeyen sağlayıcının modelleri hata verir. Dokuz sahte model anahtar istemez, sağlayıcıya gitmez ve para harcamaz.
 
@@ -737,7 +769,7 @@ Dört sahte denetim modeli var ve cevaplarını `fake-provider` üretir. Puanı 
 
 Son modeli, sağlayıcının kategori adlarını değiştirdiği durumu denemek için koydum. O zaman puan sessizce sıfır görünür ve konu açık sanılırdı, oysa artık hiç denetlenmiyordur. Model servisi eksik kategoriyi kesinti sayıyor.
 
-`config.yaml`'ı değiştirdikten sonra LiteLLM'i yeniden başlatmak gerekir:
+İki dosyadan birini değiştirdikten sonra LiteLLM'i yeniden başlatmak gerekir:
 
 ```
 docker compose --profile llm restart litellm

@@ -14,7 +14,9 @@ import yaml
 
 ROOT = Path(__file__).parents[2]
 SERVER = ROOT / "infra/fake-provider/server.py"
+# Yerelde ikisi birlikte okunur, canlıda yalnızca gerçek modellerin olduğu ikincisi var.
 CONFIG = ROOT / "infra/litellm/config.yaml"
+LIVE_CONFIG = ROOT / "infra/litellm/config.prod.yaml"
 KEYS = ROOT / "infra/litellm/keys.py"
 
 
@@ -105,7 +107,7 @@ def test_denetim_modelleri_litellm_de_kayitli(fake: ModuleType) -> None:
     config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
     names = {model["model_name"] for model in config["model_list"]}
 
-    assert "omni-moderation-latest" in names
+    assert config["include"] == [LIVE_CONFIG.name]
     assert {
         "fake-moderation",
         "fake-moderation-error",
@@ -116,7 +118,7 @@ def test_denetim_modelleri_litellm_de_kayitli(fake: ModuleType) -> None:
 
 def test_gercek_denetim_modeli_anahtari_panelden_aliyor() -> None:
     """Sağlayıcı anahtarı bu dosyada yazmıyor, LiteLLM onu kayıtlı anahtardan okuyor."""
-    config = yaml.safe_load(CONFIG.read_text(encoding="utf-8"))
+    config = yaml.safe_load(LIVE_CONFIG.read_text(encoding="utf-8"))
     row = next(m for m in config["model_list"] if m["model_name"] == "omni-moderation-latest")
 
     assert row["litellm_params"]["litellm_credential_name"] == "openai"

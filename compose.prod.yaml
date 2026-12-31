@@ -1,0 +1,231 @@
+# Canlı ortamın farkları. compose.yaml'ın üstüne biner, tek başına kullanılmaz.
+# Ayarların örneği .env.production.example'da, kullanımı infra/README.md'de.
+#
+# İki dosyayı birlikte okutan COMPOSE_FILE ve açılacak parçaları seçen COMPOSE_PROFILES de o örnek
+# dosyada. Bu yüzden sunucuda komutlar yereldekiyle aynı: docker compose up -d
+#
+# !override bir alanı birleştirmek yerine baştan yazar, !reset siler.
+# Birleşmiş sonucu tests/infra/test_compose_prod.py denetler.
+
+x-logging: &logging
+  driver: json-file
+  # Bir parçanın log'u en fazla 50 MB yer tutar. Sınır olmasa disk dolana kadar büyürdü.
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  # Yalnızca yerelde olan parçalar.
+  model-seed: !reset null
+  mailpit: !reset null
+  fake-provider: !reset null
+  otel-lgtm: !reset null
+  # weed mini canlıda kullanılmaz (ADR 0016). Deponun adresi ve anahtarları ayarlardan gelir.
+  storage: !reset null
+
+  # Bu parçalara yalnızca Docker'ın ağından ulaşılır.
+  postgres:
+    ports: !reset []
+    logging: *logging
+
+  redis:
+    ports: !reset []
+    logging: *logging
+
+  rabbitmq:
+    ports: !reset []
+    logging: *logging
+
+  rabbitmq-setup:
+    logging: *logging
+
+  # Yönetim ekranının portu (8081) açılmaz.
+  traefik:
+    ports: !override
+      - "127.0.0.1:8000:80"
+    logging: *logging
+
+  account-migrate:
+    image: ghcr.io/zuhrekorhn/codit-ai/account:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    logging: *logging
+
+  account:
+    image: ghcr.io/zuhrekorhn/codit-ai/account:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+      KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}/realms/codit
+    logging: *logging
+
+  account-worker:
+    image: ghcr.io/zuhrekorhn/codit-ai/account:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+    logging: *logging
+
+  model-migrate:
+    image: ghcr.io/zuhrekorhn/codit-ai/model:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    logging: *logging
+
+  model:
+    image: ghcr.io/zuhrekorhn/codit-ai/model:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    # Yereldeki model-seed adımının yerine LiteLLM'in anahtarlarını bekler.
+    depends_on: !override
+      model-migrate:
+        condition: service_completed_successfully
+      litellm-keys:
+        condition: service_completed_successfully
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+      KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}/realms/codit
+    logging: *logging
+
+  model-worker:
+    image: ghcr.io/zuhrekorhn/codit-ai/model:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    depends_on:
+      litellm-keys:
+        condition: service_completed_successfully
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+    logging: *logging
+
+  usage-migrate:
+    image: ghcr.io/zuhrekorhn/codit-ai/usage:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    logging: *logging
+
+  usage:
+    image: ghcr.io/zuhrekorhn/codit-ai/usage:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+      KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}/realms/codit
+    logging: *logging
+
+  usage-worker:
+    image: ghcr.io/zuhrekorhn/codit-ai/usage:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+    logging: *logging
+
+  billing-migrate:
+    image: ghcr.io/zuhrekorhn/codit-ai/billing:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    logging: *logging
+
+  billing:
+    image: ghcr.io/zuhrekorhn/codit-ai/billing:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+      KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}/realms/codit
+    logging: *logging
+
+  billing-worker:
+    image: ghcr.io/zuhrekorhn/codit-ai/billing:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+    logging: *logging
+
+  media-jobs-migrate:
+    image: ghcr.io/zuhrekorhn/codit-ai/media-jobs:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    logging: *logging
+
+  media-jobs:
+    image: ghcr.io/zuhrekorhn/codit-ai/media-jobs:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    depends_on: !override
+      media-jobs-migrate:
+        condition: service_completed_successfully
+      litellm-keys:
+        condition: service_completed_successfully
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+      KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}/realms/codit
+      MEDIA_JOBS_STORAGE_ENDPOINT: ${MEDIA_JOBS_STORAGE_ENDPOINT:?.env dosyasında MEDIA_JOBS_STORAGE_ENDPOINT yok}
+      MEDIA_JOBS_STORAGE_BUCKET: ${MEDIA_JOBS_STORAGE_BUCKET:?.env dosyasında MEDIA_JOBS_STORAGE_BUCKET yok}
+      MEDIA_JOBS_STORAGE_REGION: ${MEDIA_JOBS_STORAGE_REGION:?.env dosyasında MEDIA_JOBS_STORAGE_REGION yok}
+      MEDIA_JOBS_STORAGE_ADDRESSING_STYLE: ${MEDIA_JOBS_STORAGE_ADDRESSING_STYLE:-path}
+    networks: !override
+      - default
+    logging: *logging
+
+  media-jobs-worker:
+    image: ghcr.io/zuhrekorhn/codit-ai/media-jobs:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    depends_on: !override
+      media-jobs-migrate:
+        condition: service_completed_successfully
+      rabbitmq-setup:
+        condition: service_completed_successfully
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+      MEDIA_JOBS_STORAGE_ENDPOINT: ${MEDIA_JOBS_STORAGE_ENDPOINT:?.env dosyasında MEDIA_JOBS_STORAGE_ENDPOINT yok}
+      MEDIA_JOBS_STORAGE_BUCKET: ${MEDIA_JOBS_STORAGE_BUCKET:?.env dosyasında MEDIA_JOBS_STORAGE_BUCKET yok}
+      MEDIA_JOBS_STORAGE_REGION: ${MEDIA_JOBS_STORAGE_REGION:?.env dosyasında MEDIA_JOBS_STORAGE_REGION yok}
+      MEDIA_JOBS_STORAGE_ADDRESSING_STYLE: ${MEDIA_JOBS_STORAGE_ADDRESSING_STYLE:-path}
+    networks: !override
+      - default
+    logging: *logging
+
+  chat-migrate:
+    image: ghcr.io/zuhrekorhn/codit-ai/chat:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    logging: *logging
+
+  chat:
+    image: ghcr.io/zuhrekorhn/codit-ai/chat:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+      KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}/realms/codit
+    logging: *logging
+
+  chat-worker:
+    image: ghcr.io/zuhrekorhn/codit-ai/chat:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    build: !reset null
+    environment:
+      OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
+    logging: *logging
+
+  keycloak:
+    environment:
+      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}
+      KEYCLOAK_TEST_USER_PASSWORD: !reset null
+      KEYCLOAK_DEV_CLIENT_ENABLED: "false"
+      KEYCLOAK_SMTP_HOST: ${KEYCLOAK_SMTP_HOST:?.env dosyasında KEYCLOAK_SMTP_HOST yok}
+      KEYCLOAK_SMTP_PORT: ${KEYCLOAK_SMTP_PORT:?.env dosyasında KEYCLOAK_SMTP_PORT yok}
+      KEYCLOAK_SMTP_FROM: ${KEYCLOAK_SMTP_FROM:?.env dosyasında KEYCLOAK_SMTP_FROM yok}
+      KEYCLOAK_SMTP_AUTH: "true"
+      KEYCLOAK_SMTP_USER: ${KEYCLOAK_SMTP_USER:?.env dosyasında KEYCLOAK_SMTP_USER yok}
+      KEYCLOAK_SMTP_PASSWORD: ${KEYCLOAK_SMTP_PASSWORD:?.env dosyasında KEYCLOAK_SMTP_PASSWORD yok}
+    # compose.yaml'daki listenin test kullanıcıları olmayan hali.
+    volumes: !override
+      - ./infra/keycloak/realm/codit-realm.json:/opt/keycloak/data/import/codit-realm.json:ro
+      - ./infra/keycloak/themes/codit:/opt/keycloak/themes/codit:ro
+      - ./infra/keycloak/themes/codit-admin:/opt/keycloak/themes/codit-admin:ro
+    logging: *logging
+
+  litellm:
+    ports: !reset []
+    # Sahte modellerin olmadığı dosya.
+    volumes: !override
+      - ./infra/litellm/config.prod.yaml:/app/config.yaml:ro
+    logging: *logging
+
+  litellm-keys:
+    logging: *logging
+
+networks:
+  storage: !reset null
+
+volumes:
+  storage-data: !reset null
