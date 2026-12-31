@@ -521,3 +521,29 @@ def test_yerel_betikler_telefonu_olan_yonetici_icin_token_alir(server: Server) -
     claims = claims_of(response.json()["access_token"])
     assert "admin" in claims["roles"]
     assert claims["acr"] == "mfa"
+
+
+# Yönetici olay kaydı
+
+
+def test_silinen_hesabin_epostasi_yonetici_kaydinda_kalmaz(server: Server) -> None:
+    """Keycloak silme kaydına kullanıcı adını yazar. Hesap 25. günde silinince e-posta kalmamalı."""
+    email = "ayse@codit.test"
+    signup = {"signup_terms": ["v1"], "signup_privacy_notice": ["v1"]}
+    user = {"username": email, "email": email, "enabled": True, "attributes": signup}
+    server.admin.call("POST", "/users", user)
+    user_id = server.user_id(email)
+    server.admin.call("DELETE", "/admin-events")
+
+    async def erase() -> None:
+        async with open_identity_provider(server.url, CLIENT_SECRET) as identities:
+            await identities.erase(user_id)
+
+    asyncio.run(erase())
+
+    assert server.admin.call("GET", "/users", exact="true", email=email) == []
+    events = server.admin.call("GET", "/admin-events", resourcePath=f"users/{user_id}")
+    # En yeni kayıt başta gelir.
+    assert [event["operationType"] for event in events] == ["DELETE", "UPDATE"]
+    assert all(event["representation"] for event in events)
+    assert email not in str(events)

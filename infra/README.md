@@ -338,7 +338,9 @@ docker compose --profile auth up -d
 
 Test kullanıcıları ayrı dosyada duruyor. Böylece realm dosyası staging'e olduğu gibi gidebilir, içinde parolası bilinen bir hesap olmaz.
 
-Dosyalardaki `${...}` yer tutucuları Keycloak yüklerken `.env`'den gelen değerlerle doldurur. Parolalar bu yüzden dosyada yazmaz.
+Dosyalardaki `${...}` yer tutucuları Keycloak yüklerken `.env`'den gelen değerlerle doldurur. Parolalar bu yüzden dosyada yazmaz. Sitenin ve panelin adresleri de aynı yoldan, `WEB_URL` ve `ADMIN_URL` ayarlarından gelir. Adreslerin sonunda `/` olmaz.
+
+Keycloak değeri dosyaya olduğu gibi koyar. İçinde `"` ya da `\` olan bir parola dosyayı bozar ve realm yüklenmez.
 
 ### Test kullanıcıları
 
@@ -382,8 +384,8 @@ Token 5 dakika geçerlidir. Süresi dolunca betiği yeniden çalıştır.
 
 ### İstemciler
 
-- `codit-web`: arayüzün istemcisi. Kullanıcı Keycloak'ın giriş sayfasında giriş yapar (PKCE ile) ve yalnızca `http://localhost:3000/auth/callback` adresine döner. Token'ı arayüzün sunucusu alır, bunun için `.env`'deki `KEYCLOAK_WEB_CLIENT_SECRET` sırrını kullanır. Parolayla doğrudan token almak bu istemcide kapalı. Token'ındaki `roles` listesinde yalnızca `user` yazar, siteye giren bir admin de burada admin sayılmaz. Nedenleri ADR 0012'de.
-- `codit-admin`: yönetim panelinin istemcisi. `codit-web` gibi çalışır, yalnızca `http://localhost:3002/auth/callback` adresine döner ve sırrı `.env`'deki `KEYCLOAK_PANEL_CLIENT_SECRET`. Admin rolü arayüzlerden yalnızca bunun token'ına yazılır. Oturumu 1 saat boş kalınca ya da 12 saat sonra biter.
+- `codit-web`: arayüzün istemcisi. Kullanıcı Keycloak'ın giriş sayfasında giriş yapar (PKCE ile) ve yalnızca `WEB_URL`'deki adresin `/auth/callback` sayfasına döner (yerelde `http://localhost:3000/auth/callback`). Token'ı arayüzün sunucusu alır, bunun için `.env`'deki `KEYCLOAK_WEB_CLIENT_SECRET` sırrını kullanır. Parolayla doğrudan token almak bu istemcide kapalı. Token'ındaki `roles` listesinde yalnızca `user` yazar, siteye giren bir admin de burada admin sayılmaz. Nedenleri ADR 0012'de.
+- `codit-admin`: yönetim panelinin istemcisi. `codit-web` gibi çalışır, yalnızca `ADMIN_URL`'deki adresin `/auth/callback` sayfasına döner (yerelde `http://localhost:3002/auth/callback`) ve sırrı `.env`'deki `KEYCLOAK_PANEL_CLIENT_SECRET`. Admin rolü arayüzlerden yalnızca bunun token'ına yazılır. Oturumu 1 saat boş kalınca ya da 12 saat sonra biter.
 - `codit-dev`: parolayla doğrudan token veren istemci. Yalnızca yerel geliştirme içindir. `.env`'de `KEYCLOAK_DEV_CLIENT_ENABLED=true` değilse kapalıdır. Staging'de ve canlıda hiçbir zaman açılmaz.
 - `chat`: chat servisinin diğer servisleri çağırırken kullandığı istemci. Yalnızca client credentials ile token alır, parolayla giriş ve tarayıcı akışı kapalıdır. Sırrı `.env`'deki `KEYCLOAK_CHAT_CLIENT_SECRET`. Token'da `azp: chat` ve `aud: codit-api` yazar. Kullanıcı bilgisi (`uid`, `wids`, `roles`) yoktur. Token'ı `codit_platform.http_client.ServiceTokenProvider` alır (`libs/platform/README.md`).
 - `media-jobs`: media-jobs servisinin model'den görselin fiyatını alırken ve billing'de yer ayırırken kullandığı istemci. `chat` istemcisinin kopyasıdır: yalnızca client credentials ile token alır, sırrı `.env`'deki `KEYCLOAK_MEDIA_JOBS_CLIENT_SECRET`, token'da `azp: media-jobs` ve `aud: codit-api` yazar.
@@ -418,7 +420,7 @@ Sonra temayı seç. Parola konteynerin içinden okunur, ekrana yazılmaz. Kullan
 docker compose exec keycloak sh -c 'cd /tmp; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k update realms/codit --config $c -s loginTheme=codit && id=$($k get clients --config $c -r codit -q clientId=codit-web --fields id --format csv --noquotes) && $k update clients/$id --config $c -r codit -s baseUrl=http://localhost:3000/; rm -f $c'
 ```
 
-İkinci ayar (`baseUrl`) hata sayfasındaki "Codit AI'a dön" bağlantısının adresidir. Staging'de orada arayüzün kendi adresi yazmalı.
+İkinci ayar (`baseUrl`) hata sayfasındaki "Codit AI'a dön" bağlantısının adresidir. Realm ilk kez yüklenirken bu adres `WEB_URL`'den gelir.
 
 ### Giden e-postalar
 
@@ -430,7 +432,18 @@ Parola sıfırlama bağlantısı 15 dakika geçerlidir (`actionTokenGeneratedByU
 
 E-posta gönderilemezse sayfa bunu söylemez, yine "birazdan sana bir bağlantı gelecek" yazar. Hatanın nedeni Keycloak'ın log'unda görünür (`docker compose logs keycloak`).
 
-E-postanın metni `infra/keycloak/themes/codit/email/messages/messages_tr.properties` dosyasında. Gönderen adres ve sunucu, realm'e `KEYCLOAK_SMTP_HOST`, `KEYCLOAK_SMTP_PORT` ve `KEYCLOAK_SMTP_FROM` ayarlarından gelir. Canlıda gerçek sağlayıcının adresi, kullanıcı adı ve parolası gerekecek. Onları alan adıyla birlikte ekleyeceğim (#329).
+E-postanın metni `infra/keycloak/themes/codit/email/messages/messages_tr.properties` dosyasında. Gönderen adres ve sunucu realm'e aşağıdaki ayarlardan gelir. Yerelde hiçbirini yazmak gerekmez, boş kalınca e-postalar Mailpit'e gider. Canlıda gerçek sağlayıcının bilgilerini alan adıyla birlikte dolduracağım (#329).
+
+| Ayar | Ne yazılır |
+|---|---|
+| `KEYCLOAK_SMTP_HOST`, `KEYCLOAK_SMTP_PORT` | Sağlayıcının sunucusu ve portu |
+| `KEYCLOAK_SMTP_FROM` | Gönderen adres |
+| `KEYCLOAK_SMTP_AUTH` | Sağlayıcı kullanıcı adı ve parola istiyorsa `true` |
+| `KEYCLOAK_SMTP_USER`, `KEYCLOAK_SMTP_PASSWORD` | Sağlayıcının verdiği kullanıcı adı ve parola |
+| `KEYCLOAK_SMTP_STARTTLS` | Bağlantı şifresiz açılıp sonra şifreleniyorsa `true`, genelde 587 portu |
+| `KEYCLOAK_SMTP_SSL` | Bağlantı baştan şifreliyse `true`, genelde 465 portu |
+
+Parola gönderilen bir hesapta son iki ayardan biri `true` olmalı, yoksa parola ağdan açık geçer. `KEYCLOAK_SMTP_STARTTLS` açıkken sunucu şifrelemeyi desteklemezse Keycloak e-postayı göndermiyor, bunu geçici bir Keycloak'ta denedim (31 Aralık 2026).
 
 #### E-posta doğrulama
 
@@ -458,6 +471,14 @@ Sonra ayarı yaz. Kullanıcılar silinmez:
 docker compose exec keycloak sh -c 'cd /tmp; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k update realms/codit --config $c -s emailTheme=codit -s smtpServer.host=$KEYCLOAK_SMTP_HOST -s smtpServer.port=$KEYCLOAK_SMTP_PORT -s smtpServer.from=$KEYCLOAK_SMTP_FROM -s smtpServer.fromDisplayName=Codit\ AI -s actionTokenGeneratedByUserLifespan=900; rm -f $c'
 ```
 
+### Yönetici olay kaydı
+
+Keycloak'ta yapılan her yönetim değişikliği Keycloak'ın kendi veritabanına yazılır: kimin yaptığı, ne zaman yaptığı ve neyi değiştirdiği. Yönetim ekranından, `scripts/keycloak_admin.py` ile ya da `account` servisinden yapılan değişikliklerin hepsi buraya düşer. Panelin işlem geçmişi ise ayrı bir kayıttır ve servislerde durur ([ADR 0008](../docs/adr/0008-admin-denetim-kaydi.md)).
+
+Kaydı görmek için yönetim ekranında `codit` realm'ini seç, soldaki "Events" sayfasında "Admin events" sekmesini aç. Parolalar kayda geçmez, ama üyenin adı ve e-postası geçebilir. Bu yüzden kayıt 20 gün sonra silinir. Nedeni [DATA_RETENTION.md](../docs/DATA_RETENTION.md) dosyasında.
+
+Realm'i #1110'dan önce yüklediysen kayıt kapalıdır. Çalışan realm'i güncelleyen komutu #1111'de ekleyeceğim.
+
 ### Panelin giriş teması
 
 Site ve panel aynı realm'i kullandığı için "Üye ol" panelin giriş sayfasında da çıkıyordu. Realm'deki `registrationAllowed` ayarını kapatamam, çünkü siteye üye olunabilmesi gerekiyor. Bu yüzden yalnızca `codit-admin` istemcisine ayrı bir giriş teması verdim. İstemcinin `login_theme` ayarı, realm'in temasının yerine geçer.
@@ -484,7 +505,7 @@ Kutular realm dosyasındaki kullanıcı profilinde tanımlı (`signup_terms`, `s
 
 Bir metnin yeni sürümü çıkınca realm dosyasında o kutunun üç yerindeki sürümü (`options`, `inputOptionLabels` ve bağlantının adresi) `compose.yaml`'daki sürümle aynı yaparım. `tests/infra/test_signup_form.py` ikisinin aynı olduğunu denetler.
 
-Bağlantılarda arayüzün yerel adresi yazıyor. Staging'de `baseUrl` ve `redirectUris` gibi onlar da değişmeli.
+Bağlantıların adresi `baseUrl` ve `redirectUris` gibi `WEB_URL`'den gelir.
 
 Realm'i #286'dan önce yüklediysen ya da kutuları değiştirdiysen, yeni formu realm'i silmeden şu komutla yükleyebilirsin. Kullanıcılar yerinde kalır:
 

@@ -41,6 +41,8 @@ _SIGNUP_PREFIX = "signup_"
 # Formda zorunlu olduğu için formdan gelen herkeste doludur, başka yolla açılan hesapta yoktur.
 _SIGNUP_MARK = f"{_SIGNUP_PREFIX}terms"
 _PAGE = 100
+# .invalid hiçbir zaman gerçek bir alan adı olmaz (RFC 2606).
+_ERASED_DOMAIN = "silindi.invalid"
 
 
 class KeycloakIdentityProvider:
@@ -155,8 +157,11 @@ class KeycloakIdentityProvider:
             raise IdentityProviderUnavailableError from error
 
     async def erase(self, subject: str) -> None:
+        path = _user_path(subject)
         try:
-            await self._request("DELETE", _user_path(subject), missing_ok=True)
+            user = await self._request("GET", path, missing_ok=True)
+            if user.status_code != 404:
+                await self._delete_user(subject, user.json())
         except ServiceUnavailableError as error:
             raise IdentityProviderUnavailableError from error
 
@@ -181,7 +186,7 @@ class KeycloakIdentityProvider:
             user = await self._request("GET", path, missing_ok=True)
             if user.status_code == 404 or user.json()["emailVerified"]:
                 return False
-            await self._request("DELETE", path, missing_ok=True)
+            await self._delete_user(subject, user.json())
         except ServiceUnavailableError as error:
             raise IdentityProviderUnavailableError from error
         return True
@@ -195,10 +200,21 @@ class KeycloakIdentityProvider:
             user = found.json()
             if not _has_signup_mark(user) or is_allowed(user.get("email") or ""):
                 return False
-            await self._request("DELETE", path, missing_ok=True)
+            await self._delete_user(subject, user)
         except ServiceUnavailableError as error:
             raise IdentityProviderUnavailableError from error
         return True
+
+    async def _delete_user(self, subject: str, user: dict[str, Any]) -> None:
+        """Keycloak sildiği kişinin kullanıcı adını, yani e-postasını yönetici kaydına yazar.
+
+        Kayıt 20 gün daha durduğu için e-posta silmeden önce değiştirilir.
+        """
+        path = _user_path(subject)
+        email = f"{subject}@{_ERASED_DOMAIN}"
+        erased = {"username": email, "email": email, "attributes": user.get("attributes") or {}}
+        await self._request("PUT", path, erased, missing_ok=True)
+        await self._request("DELETE", path, missing_ok=True)
 
     async def _request(
         self,

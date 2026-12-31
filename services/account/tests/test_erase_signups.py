@@ -29,6 +29,7 @@ def _user(user_id: str, *, age: timedelta = OLD, **changes: Any) -> dict[str, An
     created = datetime.now(UTC) - age
     return {
         "id": user_id,
+        "email": f"{user_id}@codit.test",
         "emailVerified": False,
         "enabled": True,
         "createdTimestamp": int(created.timestamp() * 1000),
@@ -44,6 +45,8 @@ class Keycloak:
         self.status = 200
         # Listeden sonra, silinmeden hemen önce e-postasını doğrulayan kişiler.
         self.verified_after_list: Collection[str] = ()
+        # Silindiği anda taşıdığı e-posta. Keycloak'ın yönetici kaydına bu yazılır.
+        self.deleted_as: list[str] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         if request.url.path.endswith("/token"):
@@ -60,8 +63,11 @@ class Keycloak:
             return httpx2.Response(200, json=waiting[first : first + int(query["max"])])
         if user_id not in self.users:
             return httpx2.Response(404)
+        if request.method == "PUT":
+            self.users[user_id] |= json.loads(request.content)
+            return httpx2.Response(204)
         if request.method == "DELETE":
-            del self.users[user_id]
+            self.deleted_as.append(self.users.pop(user_id)["email"])
             return httpx2.Response(204)
         if user_id in self.verified_after_list:
             self.users[user_id]["emailVerified"] = True
@@ -99,6 +105,7 @@ async def test_yedi_gun_icinde_dogrulanmayan_uyelik_silinir() -> None:
     assert await _erase(keycloak)() is True
 
     assert list(keycloak.users) == ["yeni"]
+    assert keycloak.deleted_as == ["eski@silindi.invalid"]
 
 
 async def test_kayit_formundan_gelmeyen_hesaba_dokunulmaz() -> None:

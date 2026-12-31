@@ -1,6 +1,7 @@
 """Üyeliğe kabul edilmeyen kişinin kaydının silinmesi: gerçek PostgreSQL, sahte Keycloak."""
 
 import asyncio
+import json
 from collections.abc import AsyncIterator
 from datetime import timedelta
 from typing import Any
@@ -52,6 +53,8 @@ class Keycloak:
             for subject, email in emails.items()
         }
         self.is_down = False
+        # Silindiği anda taşıdığı e-posta. Keycloak'ın yönetici kaydına bu yazılır.
+        self.deleted_as: list[str] = []
 
     def __call__(self, request: httpx2.Request) -> httpx2.Response:
         if request.url.path.endswith("/token"):
@@ -61,8 +64,11 @@ class Keycloak:
         subject = request.url.path.rsplit("/", 1)[-1]
         if subject not in self.users:
             return httpx2.Response(404)
+        if request.method == "PUT":
+            self.users[subject] |= json.loads(request.content)
+            return httpx2.Response(204)
         if request.method == "DELETE":
-            del self.users[subject]
+            self.deleted_as.append(self.users.pop(subject)["email"])
             return httpx2.Response(204)
         return httpx2.Response(200, json=self.users[subject])
 
@@ -105,6 +111,7 @@ async def test_yedi_gun_once_reddedilen_kisi_silinir(engine: AsyncEngine) -> Non
     assert await _erase(engine, keycloak)() is True
 
     assert set(keycloak.users) == {"yeni"}
+    assert keycloak.deleted_as == ["eski@silindi.invalid"]
     assert await _waiting(engine) == {"yeni"}
 
 

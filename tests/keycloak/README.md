@@ -1,6 +1,6 @@
 # Keycloak giriş denemeleri
 
-Bu testler yöneticinin iki adımlı girişini gerçek Keycloak ile dener. Kendi geçici Keycloak ve Mailpit konteynerlerini açar, bitince siler. Yereldeki Keycloak'a ve kullanıcılarına dokunmaz.
+Bu testler yöneticinin iki adımlı girişini ve silinen hesabın e-postasının Keycloak'ın olay kaydında kalmadığını gerçek Keycloak ile dener. Kendi geçici Keycloak ve Mailpit konteynerlerini açar, bitince siler. Yereldeki Keycloak'a ve kullanıcılarına dokunmaz.
 
 Bütün testlerle birlikte çalışmazlar, çünkü Keycloak'ın açılması yaklaşık yarım dakika sürüyor. Çalıştırmak için:
 
