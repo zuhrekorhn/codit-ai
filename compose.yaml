@@ -118,7 +118,7 @@ services:
   storage:
     # Etiketin yanında çok mimarili listenin digest'i var. Etiket sonradan başka bir imajı
     # gösterirse indirme başarısız olur. Dependabot ikisini birlikte günceller.
-    image: chrislusf/seaweedfs:4.58@sha256:f26673b1a6c7545d8b68f70513ebe07b71d2c5d1173357039e5b679bcb5ea168
+    image: chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
     # Betik kimlik dosyasını ve JWT anahtarlarını yazar, sonra imajın kendi açılış betiğine geçer.
     entrypoint: ["/bin/sh", "/opt/codit/entrypoint.sh"]
     command:
@@ -181,7 +181,7 @@ services:
   # Gateway: dış istekleri yönlendirme tablosuna göre servislere iletir.
   # Ayarları infra/traefik/ altında. JWT'yi Traefik değil, servisler doğrular (ADR 0004).
   traefik:
-    image: traefik:v3.8.2
+    image: traefik:v3.8.3
     profiles: [apps]
     ports:
       - "127.0.0.1:8000:80" # dış istekler: http://127.0.0.1:8000
@@ -711,7 +711,7 @@ services:
   # Kimlik: giriş, kayıt, roller ve token. Kullanım: infra/README.md, "Keycloak" bölümü.
   # Yerelde geliştirme modunda (start-dev) çalışır. Canlının farkları compose.prod.yaml'da.
   keycloak:
-    image: quay.io/keycloak/keycloak:26.8.3
+    image: quay.io/keycloak/keycloak:26.8.4-2
     profiles: [auth]
     # --import-realm, import klasöründeki dosyaları yükler. Realm zaten varsa yüklemeyi atlar.
     command: ["start-dev", "--import-realm"]
@@ -781,7 +781,7 @@ services:
   # Servisler veriyi OpenTelemetry (OTLP) ile otel-lgtm:4318'e gönderir.
   # Veri kalıcı değil: konteyner silinince izleme verisi de silinir.
   otel-lgtm:
-    image: grafana/otel-lgtm:0.43.0
+    image: grafana/otel-lgtm:0.44.0
     profiles: [obs]
     ports:
       # Grafana. 3000'i arayüz (Next.js) kullanacak, bu yüzden 3001.
@@ -807,7 +807,7 @@ services:
   # Model geçidi. Ayarları infra/litellm/config.yaml'da, kararların gerekçesi ADR 0010'da.
   # Ayarlarını dosyadan okur. Veritabanında yalnızca sağlayıcı anahtarları durur, onlar da şifreli.
   litellm:
-    image: ghcr.io/berriai/litellm:1.114.2
+    image: ghcr.io/berriai/litellm:1.116.0
     profiles: [llm]
     # LITELLM_LOG ve --debug eklenmez: DEBUG düzeyinde LiteLLM mesajın ve görsel isteğinin metnini
     # log'a yazar (ADR 0010, "Log"). tests/infra/test_litellm_logging.py bunu denetler.
