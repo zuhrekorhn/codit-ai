@@ -371,5 +371,79 @@
         "delayed-retry-max": 60000
       }
     }
+  ],
+  "permissions": [
+    {
+      "user": "account",
+      "vhost": "/",
+      "configure": "^$",
+      "write": "^codit\\.events$",
+      "read": "^account-worker\\.alive$"
+    },
+    {
+      "user": "chat",
+      "vhost": "/",
+      "configure": "^$",
+      "write": "^codit\\.events$",
+      "read": "^chat\\.events$"
+    },
+    {
+      "user": "model",
+      "vhost": "/",
+      "configure": "^$",
+      "write": "^codit\\.events$",
+      "read": "^model-worker\\.alive$"
+    },
+    {
+      "user": "billing",
+      "vhost": "/",
+      "configure": "^$",
+      "write": "^$",
+      "read": "^billing\\.events$"
+    },
+    {
+      "user": "usage",
+      "vhost": "/",
+      "configure": "^$",
+      "write": "^$",
+      "read": "^usage\\.events$"
+    },
+    {
+      "user": "media-jobs",
+      "vhost": "/",
+      "configure": "^$",
+      "write": "^codit\\.events$",
+      "read": "^media-jobs\\.events$"
+    }
+  ],
+  "topic_permissions": [
+    {
+      "user": "account",
+      "vhost": "/",
+      "exchange": "codit.events",
+      "write": "^(user\\.registered|user\\.deleted)$",
+      "read": "^$"
+    },
+    {
+      "user": "chat",
+      "vhost": "/",
+      "exchange": "codit.events",
+      "write": "^(message\\.completed|message\\.failed|conversation\\.purged|conversation\\.files_attached)$",
+      "read": "^$"
+    },
+    {
+      "user": "model",
+      "vhost": "/",
+      "exchange": "codit.events",
+      "write": "^(model\\.tried)$",
+      "read": "^$"
+    },
+    {
+      "user": "media-jobs",
+      "vhost": "/",
+      "exchange": "codit.events",
+      "write": "^(media\\.completed|media\\.failed)$",
+      "read": "^$"
+    }
   ]
 }

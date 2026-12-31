@@ -30,6 +30,8 @@ Dosya deposunun iki anahtarı (`MEDIA_JOBS_STORAGE_ACCESS_KEY`, `MEDIA_JOBS_STOR
 
 Altı `*_APP_DB_PASSWORD` satırı da 30 Aralık 2026'da eklendi. Eski bir `.env`'e nasıl ekleneceği aşağıdaki "Az yetkili ikinci kullanıcı" bölümünde.
 
+Altı `*_RABBITMQ_PASSWORD` satırını 31 Aralık 2026'da ekledim. Eski bir `.env`'e bu satırları `.env.example`'dan kopyala ve her birine yukarıdaki komutla ayrı bir parola üret. Kullanıcıları `docker compose up -d rabbitmq-setup` açar.
+
 ## Canlı ayarlar
 
 Sunucuda kurulumun ve güncellemenin adımları [KURULUM.md](../docs/KURULUM.md)'de. Bu bölüm canlı ayarın yerelden neden ve nasıl farklı olduğunu anlatır.
@@ -176,9 +178,11 @@ Servisler birbirine haberlerini (olayları) RabbitMQ üzerinden gönderir. Kuyru
 
 Servislerin bağlandığı adres `127.0.0.1:5672`. Kullanıcı adı `codit`, parolası `.env`'deki `RABBITMQ_PASSWORD`.
 
+`codit` yönetici kullanıcıdır ve her şeyi yapabilir. Bunun yanında her servisin kendi adını taşıyan, az yetkili bir kullanıcısı var (ör. `chat`). Bu kullanıcı yalnızca kendi kuyruğunu okuyabilir ve yalnızca kendi olay türlerini gönderebilir. Yönetim ekranına giremez, kuyruk açamaz ve silemez. Parolaları `.env`'deki `*_RABBITMQ_PASSWORD` satırlarında, izinleri düzen dosyasında duruyor. Servisler şu an hâlâ `codit` ile bağlanıyor, onları kendi kullanıcılarına #1127'de geçireceğim.
+
 RabbitMQ'nun tarayıcıdan açılan bir yönetim ekranı var: http://127.0.0.1:15672. Aynı kullanıcı adı ve parolayla girilir. Kuyrukları, içlerindeki olay sayısını ve ölü mektup kuyruklarını buradan görebilirsin.
 
-Düzeni RabbitMQ'ya `rabbitmq-setup` adlı küçük bir adım yüklüyor. Bu adım RabbitMQ açıldıktan sonra bir kez çalışıyor ve kapanıyor. Bu yüzden `docker compose ps -a` çıktısında onu "Exited (0)" olarak görmen normal. Düzen dosyasını değiştirdikten sonra yeni düzeni yüklemek için:
+Kullanıcıları ve düzeni RabbitMQ'ya `rabbitmq-setup` adlı küçük bir adım yüklüyor (`infra/rabbitmq/setup.sh`). Bu adım RabbitMQ açıldıktan sonra bir kez çalışıyor ve kapanıyor. Bu yüzden `docker compose ps -a` çıktısında onu "Exited (0)" olarak görmen normal. Düzen dosyasını ya da servislerin parolasını değiştirdikten sonra yeni hâlini yüklemek için:
 
 ```
 docker compose up -d rabbitmq-setup
