@@ -203,7 +203,7 @@ RabbitMQ olayı ölü mektup kuyruğuna taşırken de kaybetmez (karar 2026-12-3
 - Kuyruklara uzunluk sınırı koymadım. Sınır dolsaydı RabbitMQ yeni olayları da geri çevirirdi.
 - Policy'yi `at-most-once`'a geri almak, o sırada taşınmayı bekleyen olayları siler. Geri almadan önce ölü mektup kuyruklarının çalıştığına bakmak gerekir.
 
-Bazı olaylar hiç işlenemez. Gövdesi JSON değilse, zarfı sözleşmeye uymuyorsa ya da servisin o olay türü için işleyicisi yoksa olayı tekrar denemenin anlamı yok. Servis böyle bir olayı kuyruğa geri koymaz, doğrudan ölü mektup kuyruğuna gönderir. İşleyici de bir olayın hiç işlenemeyeceğini bildirebilir. O olay da beklemeden ölü mektup kuyruğuna gider.
+Bazı olaylar hiç işlenemez. Gövdesi JSON değilse, zarfı sözleşmeye uymuyorsa ya da servisin o olay türü için işleyicisi yoksa olayı tekrar denemenin anlamı yok. Servis böyle bir olayı kuyruğa geri koymaz, doğrudan ölü mektup kuyruğuna gönderir. Kimliği (`event_id`) daha önce başka türde bir olayda kullanılmış olay da oraya gider. O olayı tekrar sayıp atlasaydım, bir servis gördüğü bir kimliği kendi olayında kullanarak asıl olayın işlenmesini engelleyebilirdi. İşleyici de bir olayın hiç işlenemeyeceğini bildirebilir. O olay da beklemeden ölü mektup kuyruğuna gider.
 
 Geri konan olay hemen tekrar verilmez. Bekleme her denemede 15 saniye uzar:
 

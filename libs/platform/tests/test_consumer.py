@@ -109,6 +109,44 @@ async def test_tekrar_gelen_olay_islenmez(engine: AsyncEngine) -> None:
     assert len(handler.events) == 1
 
 
+async def test_baska_turde_olay_ayni_kimligi_kullanirsa_dlqya_gider(engine: AsyncEngine) -> None:
+    # Kimlik her olayda tektir. Bir servis gördüğü bir kimliği kendi olayında kullanırsa
+    # asıl olay "tekrar" sanılıp sessizce atlanmamalı, elle bakılmak üzere ayrılmalı.
+    handler = Recorder()
+    handlers = {("media.completed", 1): Recorder(), ("user.deleted", 1): handler}
+    event_id = str(uuid.uuid4())
+
+    await process_event(
+        engine, processed, _body(event_id=event_id, event_type="media.completed"), {}, handlers
+    )
+    outcome = await process_event(engine, processed, _body(event_id=event_id), {}, handlers)
+
+    assert outcome is Outcome.DEAD_LETTER
+    assert handler.events == []
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        pytest.param({"baska": b"\xff\xfe"}, id="baska_baslik"),
+        pytest.param({"traceparent": b"\xff\xfe"}, id="traceparent"),
+        pytest.param({"traceparent": ["liste"]}, id="traceparent_yazi_degil"),
+    ],
+)
+async def test_basligi_bozuk_olay_yine_islenir(
+    engine: AsyncEngine, headers: dict[str, Any]
+) -> None:
+    # Başlık yalnızca izi taşır. Okunamıyorsa olay izsiz işlenir.
+    handler = Recorder()
+
+    outcome = await process_event(
+        engine, processed, _body(), headers, {("user.deleted", 1): handler}
+    )
+
+    assert outcome is Outcome.ACK
+    assert len(handler.events) == 1
+
+
 async def _count(engine: AsyncEngine, table: Table) -> int:
     async with AsyncSession(engine) as session:
         return int((await session.execute(select(func.count()).select_from(table))).scalar_one())

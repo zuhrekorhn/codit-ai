@@ -307,6 +307,28 @@ async def test_bozuk_olay_beklemeden_dlqya_duser(
     assert calls == 0
 
 
+async def test_beklenmeyen_hatada_da_olay_cevapsiz_kalmaz(
+    engine: AsyncEngine, broker: Broker, rabbitmq_url: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Cevapsız kalan olay prefetch'te yer tutar. 10 tanesi servisi durdurmaya yeterdi.
+    async def broken(*args: Any, **kwargs: Any) -> Any:
+        raise RuntimeError("öngörmediğim bir hata")
+
+    monkeypatch.setattr("codit_platform.consumer.process_event", broken)
+
+    async def handler(session: AsyncSession, event: Event) -> None: ...
+
+    stop = asyncio.Event()
+    task = _start(engine, broker, rabbitmq_url, handler, stop)
+    body = _body()
+    await _publish(broker, body)
+    dead = await _get(broker.dead)
+    stop.set()
+    await asyncio.wait_for(task, 10)
+
+    assert dead.body == body
+
+
 @pytest.mark.parametrize("extra_arguments", [{"x-max-length": 1}])
 async def test_dlq_olayi_alamazsa_olay_kaybolmaz(broker: Broker) -> None:
     # Ölü mektup kuyruğunun bağlantısını koparıyorum, taşınan olayın gidecek yeri kalmıyor.

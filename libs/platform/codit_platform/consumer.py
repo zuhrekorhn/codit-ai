@@ -17,8 +17,8 @@ cevap verileceğini döner. Kurallar contracts/events/README.md, "İşlenemeyen 
   denemeden sonra ölü mektup kuyruğuna (DLQ) taşır. Bekleyen olay serviste yer tutmaz.
 - RELEASE: olay işlenmeden bırakıldı (servis kapanıyor). Olay basic.nack ile geri konur,
   deneme hakkı yemez. RabbitMQ 4.3'ten beri nack deneme sayısını artırmıyor.
-- DEAD_LETTER: olay hiç işlenemez (bozuk zarf, işleyici yok, PermanentEventError). Beklemeden
-  DLQ'ya gider.
+- DEAD_LETTER: olay hiç işlenemez (bozuk zarf, işleyici yok, kimliği başka türde bir olayda
+  kullanılmış, PermanentEventError). Beklemeden DLQ'ya gider.
 
 Veritabanına ulaşılamıyorsa sorun olayda değildir. Olay geri konmaz, deneme hakkı yemesin
 diye süreç içinde artan aralıklarla yeniden denenir.
@@ -75,6 +75,14 @@ class Outcome(enum.Enum):
 
 class PermanentEventError(Exception):
     """İşleyici bu olayın hiç işlenemeyeceğini bildirir. Olay beklemeden DLQ'ya gider."""
+
+
+class EventIdReusedError(PermanentEventError):
+    """Olayın kimliğiyle daha önce başka türde bir olay işlenmiş.
+
+    Kimlik her olayda tektir. Olay "tekrar" sayılıp atlansaydı bir servis, gördüğü bir
+    kimliği kendi olayında kullanarak asıl olayın işlenmesini sessizce engelleyebilirdi.
+    """
 
 
 class Event(BaseModel):
@@ -149,6 +157,12 @@ async def _handle(
             )
         ).first()
         if inserted is None:
+            recorded = await session.scalar(
+                select(table.c.event_type).where(table.c.event_id == event.event_id)
+            )
+            # Kayıt o arada temizlendiyse (90 gün) tür boş gelir, olay tekrar sayılır.
+            if recorded not in (None, event.event_type):
+                raise EventIdReusedError(f"Kimlik {recorded} olayında kullanılmış")
             logger.info("consumer.duplicate", extra={"event_id": str(event.event_id)})
             return
         await handler(session, event)
@@ -162,6 +176,14 @@ def _without_handler(event: Event, handlers: Handlers, log: Mapping[str, Any]) -
         return Outcome.ACK
     logger.error("consumer.no_handler", extra=log)
     return Outcome.DEAD_LETTER
+
+
+def _trace_carrier(headers: Mapping[str, Any]) -> dict[str, str]:
+    """Mesajın başlıklarından yalnızca izi alır. Okunamayan iz yok sayılır."""
+    value = headers.get("traceparent", "")
+    if isinstance(value, bytes):
+        value = value.decode("ascii", errors="replace")
+    return {"traceparent": str(value)}
 
 
 async def process_event(
@@ -196,17 +218,13 @@ async def process_event(
     if handler is None:
         return _without_handler(event, handlers, log)
 
-    # İşleme adımı, yayınlayanın gönderim adımının altında açılır. İşleyicinin outbox'a
-    # yazdığı yeni olay da bu adımın izini taşır.
-    carrier = {
-        key: value.decode() if isinstance(value, bytes) else str(value)
-        for key, value in headers.items()
-    }
     stop = stop or asyncio.Event()
     delay = INFRA_RETRY_FIRST_SECONDS
+    # İşleme adımı, yayınlayanın gönderim adımının altında açılır. İşleyicinin outbox'a
+    # yazdığı yeni olay da bu adımın izini taşır.
     with tracer.start_as_current_span(
         f"{event.event_type} process",
-        context=_propagator.extract(carrier),
+        context=_propagator.extract(_trace_carrier(headers)),
         kind=trace.SpanKind.CONSUMER,
         attributes={
             "messaging.system": "rabbitmq",
@@ -218,8 +236,10 @@ async def process_event(
             try:
                 async with asyncio.timeout(handler_timeout):
                     await _handle(engine, table, event, handler, int(handler_timeout * 1000))
-            except PermanentEventError:
-                logger.error("consumer.permanent_failure", extra=log)
+            except PermanentEventError as error:
+                logger.error(
+                    "consumer.permanent_failure", extra={**log, "error": type(error).__name__}
+                )
                 return Outcome.DEAD_LETTER
             except TimeoutError:
                 logger.error("consumer.handler_timeout", extra=log)
@@ -301,6 +321,13 @@ async def run_consumer(
             # olayla kapansaydı RabbitMQ bunu başarısız deneme sayardı.
             await _answer(message, Outcome.RELEASE)
             raise
+        except Exception as error:
+            # Cevapsız kalan olay prefetch'te yer tutar, birkaç tanesi servisi durdurur.
+            logger.error(
+                "consumer.unexpected_error",
+                extra={"message_id": message.message_id, "error": type(error).__name__},
+            )
+            await _answer(message, Outcome.RETRY)
         else:
             await _answer(message, outcome)
         finally:

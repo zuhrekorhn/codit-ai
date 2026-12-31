@@ -10,11 +10,16 @@ import json
 import secrets
 from collections.abc import AsyncIterator
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import aio_pika
 import pytest
-from aio_pika.abc import AbstractExchange, AbstractIncomingMessage, AbstractQueue
+from aio_pika.abc import (
+    AbstractChannel,
+    AbstractExchange,
+    AbstractIncomingMessage,
+    AbstractQueue,
+)
 from codit_platform.db import NAMING_CONVENTION, create_engine
 from codit_platform.outbox import outbox_table, write_event
 from codit_platform.outbox_relay import BATCH_SIZE, RelayStuckError, relay_once, run_relay
@@ -216,9 +221,11 @@ async def test_hicbir_kuyruga_gitmeyen_olay_kutuda_kalir_digerleri_gider(
     lost = await _write(engine, event_type="user.deleted")
     delivered = await _write(engine)
 
-    sent = await relay_once(engine, outbox, exchange, producer="chat")
+    # Her turda tek tür gider, bu yüzden iki tur gerekir.
+    first = await relay_once(engine, outbox, exchange, producer="chat")
+    second = await relay_once(engine, outbox, exchange, producer="chat")
 
-    assert sent == 1
+    assert (first, second) == (0, 1)
     assert not await _published(engine, lost)
     assert await _published(engine, delivered)
     (message,) = await _received(queue)
@@ -239,6 +246,52 @@ async def test_gidemeyen_olaylar_bir_turu_doldursa_da_yeni_olay_gider(
     await relay_once(engine, outbox, exchange, producer="chat")
 
     assert await _published(engine, waiting)
+
+
+class _RefusingExchange:
+    """user.deleted'ı reddedip kanalı kapatan RabbitMQ.
+
+    Servisin yetkisi olmayan bir olayda RabbitMQ kanalı kapatır, o sırada yolda olan bütün
+    olaylar düşer. Olmayan bir exchange'e göndermek de kanalı aynı şekilde kapatır. Bunu
+    kullanıyorum, çünkü test yönetici kullanıcısıyla bağlanıyor ve ona her şey serbest.
+    """
+
+    def __init__(self, channel: AbstractChannel, allowed: AbstractExchange) -> None:
+        self._channel = channel
+        self._allowed = allowed
+        self.name = allowed.name
+
+    async def publish(self, message: aio_pika.Message, routing_key: str, **kwargs: Any) -> Any:
+        target = self._allowed
+        if routing_key == "user.deleted":
+            target = await self._channel.get_exchange(f"{self.name}.yok", ensure=False)
+        return await target.publish(message, routing_key, **kwargs)
+
+
+async def test_reddedilen_olay_turu_digerlerini_durdurmaz(
+    engine: AsyncEngine, broker: tuple[AbstractExchange, AbstractQueue], rabbitmq_url: str
+) -> None:
+    # Türler aynı turda gitseydi hepsi birlikte düşer, aynı süre bekler ve yine aynı turda
+    # denenirdi. Reddedilenden önce gönderilenler de her turda kuyruğa yeniden girerdi.
+    exchange, queue = broker
+    allowed = [await _write(engine) for _ in range(5)]
+    refused = await _write(engine, event_type="user.deleted")
+    allowed += [await _write(engine) for _ in range(5)]
+    await _make_due(engine, refused)
+    for event_id in allowed:
+        await _make_due(engine, event_id)
+
+    connection = await aio_pika.connect_robust(rabbitmq_url)
+    async with connection:
+        channel = await connection.channel(on_return_raises=True)
+        refusing = _RefusingExchange(channel, await channel.get_exchange(exchange.name))
+        async with asyncio.timeout(15):
+            while not all([await _published(engine, event_id) for event_id in allowed]):
+                await relay_once(engine, outbox, cast(AbstractExchange, refusing), producer="chat")
+                await asyncio.sleep(0.1)
+
+    assert not await _published(engine, refused)
+    assert sorted(str(m.message_id) for m in await _received(queue)) == sorted(allowed)
 
 
 async def test_gidemeyen_olay_bekler_ve_duzen_duzelince_gider(

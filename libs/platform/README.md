@@ -180,7 +180,7 @@ Kayıtları `audit_logs_router` okutur. Servis onu `main.py` dosyasında kendi a
 
 Relay, giden kutusunu düzenli aralıklarla boşaltan postacıdır. `relay_once` tek bir tur yapar:
 
-1. Gönderilmemiş ve sırası gelmiş (`next_attempt_at` geçmiş) en fazla 100 satırı seçer ve kilitler (`FOR UPDATE SKIP LOCKED`). Başka bir relay'in kilitlediği satırları atlar, bu yüzden iki relay aynı olayı birlikte göndermez.
+1. En uzun süredir bekleyen olayın türünü bulur. O türden gönderilmemiş ve sırası gelmiş (`next_attempt_at` geçmiş) en fazla 100 satırı seçer ve kilitler (`FOR UPDATE SKIP LOCKED`). Başka bir relay'in kilitlediği satırları atlar, bu yüzden iki relay aynı olayı birlikte göndermez.
 2. Her satırdan olay zarfını kurar ve olayı `codit.events` exchange'ine gönderir. Routing key olayın adıdır. Mesaj kalıcıdır, `message_id` alanında `event_id`'yi taşır.
 3. RabbitMQ'nun onayını (publisher confirm) bekler. Onay "mesajı aldım ve diske yazdım" demektir. En fazla 10 saniye beklenir.
 4. Yalnızca onaylanan satırlara `published_at` yazar ve commit eder.
@@ -189,13 +189,14 @@ Teslim **en az bir kez**dir. Relay gönderdikten sonra ama commit'ten önce çö
 
 - Bir olayı dinleyen kuyruk yoksa RabbitMQ onu normalde sessizce siler. Relay olayı `mandatory` bayrağıyla gönderir. RabbitMQ böyle bir olayı geri çevirir, olay kutuda kalır ve log'a `outbox.publish_failed` yazılır. Düzen dosyasındaki bağlantı düzeltilince olay kendiliğinden gider.
 - Gidemeyen bir olay diğerlerini durdurmaz. Olaylar tek tek onaylanır. Gidemeyen olay 1 saniye bekletilir ve süre her denemede ikiye katlanır, en fazla bir dakika olur. Bekleyen olay turda yer tutmaz. Bekleme olmasaydı gidemeyen 100 olay her turu doldurur, arkalarındaki olaylara sıra gelmezdi.
+- Her turda tek bir olay türü gider. RabbitMQ, servisin yetkisi olmayan bir türü reddederken bağlantının kanalını da kapatır ve o sırada yolda olan bütün olaylar düşer. Türler birlikte giderken bunu denedim: reddedilen tek olay, yanındaki 20 olayı da durdurdu, çünkü hepsi aynı süre bekleyip yine aynı turda deneniyordu. Artık yalnızca reddedilen tür bekliyor. Kapanan kanal yeniden açılana kadar diğer olaylar birkaç saniye gecikebilir.
 - Relay hiçbir olaydan vazgeçmez, belli bir denemeden sonra olayı "başarısız" saymaz. RabbitMQ uzun süre kapalı kalırsa sağlam olaylar da gidemez ve vazgeçmek onları kaybettirirdi. RabbitMQ geri gelince bekleyen olaylar en geç bir dakika içinde yeniden denenir. Kaç kez denendiği `attempts` sütununda ve `outbox.publish_failed` satırında görünür.
 - Her gönderim bir "publish" adımı (span) açar. Adımın atası olayı yazan isteğin izidir. Mesajın `traceparent` başlığı bu adımı gösterir, dinleyen servis izi oradan sürdürür.
 - `relay_once`'a verilen exchange'in kanalı `on_return_raises=True` ile açılmış olmalı. Yoksa RabbitMQ'nun geri çevirdiği olay hata sayılmaz ve gönderilmiş gibi işaretlenir.
 
 `run_relay` turları `stop` işaretlenene kadar tekrarlar. Servisin worker süreci onu çalıştırır.
 
-- Sırası gelmiş olay azsa ya da bir olay gidemediyse sonraki tura kadar yarım saniye bekler. 100 olayın hepsi gittiyse beklemeden devam eder.
+- Turda hiç olay gitmediyse sonraki tura kadar yarım saniye bekler. En az bir olay gittiyse beklemeden devam eder, çünkü kutuda başka türden olay olabilir.
 - Kanalı `on_return_raises=True` ile kendisi açar. Exchange yoksa açılışta hata verir.
 - Veritabanı ya da RabbitMQ geçici olarak erişilemezse hatayı log'a yazar ve sonraki turda yeniden dener. RabbitMQ bağlantısı koparsa aio-pika kendisi yeniden bağlanır.
 - Bir tur 30 saniyeyi aşarsa relay takılmış sayılır, `RelayStuckError` fırlatılır ve süreç kapanır. Docker Compose sağlıksız bir konteyneri yeniden başlatmaz, ama kapanan bir süreci `restart: unless-stopped` ile yeniden başlatır.
@@ -222,7 +223,7 @@ outcome = await process_event(engine, processed_events, body, headers, handlers)
 
 `process_event` RabbitMQ'yu bilmez. Olayı işler ve RabbitMQ'ya verilecek cevabı döner. Bir transaction içinde şunları yapar:
 
-1. Olayın kimliğini `tbl_processed_events` tablosuna yazar. Kimlik zaten varsa olay daha önce işlenmiştir. Bu durumda işleyiciyi çağırmadan `ACK` döner.
+1. Olayın kimliğini `tbl_processed_events` tablosuna yazar. Kimlik aynı olay türüyle zaten varsa olay daha önce işlenmiştir. Bu durumda işleyiciyi çağırmadan `ACK` döner. Kimlik başka bir türle kayıtlıysa `DEAD_LETTER` döner.
 2. İşleyiciyi aynı session ile çağırır. İş verisi ve "işlendi" kaydı birlikte kaydedilir ya da birlikte geri alınır.
 3. Commit eder ve `ACK` döner.
 
@@ -233,16 +234,17 @@ Cevaplar ve ne zaman döndükleri:
 - `ACK`: Olay işlendi ya da daha önce işlenmişti. Servis olayın bu sürümünü desteklemiyorsa da `ACK` döner. Yayınlayan iki sürümü birlikte gönderirken öbür kopya işlenir.
 - `RETRY`: İşleyici hata verdi ya da 30 saniyeyi aştı. Transaction geri alınır, olay `basic.reject` ile geri konur ve bir deneme hakkı gider. RabbitMQ olayı tekrar vermeden önce bekletir, bekleme 15 saniyeden başlar ve her denemede 15 saniye uzar. Beşinci denemeden sonra olay ölü mektup kuyruğuna gider.
 - `RELEASE`: Olay işlenmeden bırakıldı, çünkü servis kapanıyor. Olay `basic.nack` ile geri konur ve deneme hakkı yemez.
-- `DEAD_LETTER`: Olay hiç işlenemez. Gövdesi JSON değildir, zarfı sözleşmeye uymuyordur ya da servisin bu olay türü için işleyicisi yoktur. İşleyici de `PermanentEventError` fırlatarak bunu bildirebilir. Olay beklemeden ölü mektup kuyruğuna gider.
+- `DEAD_LETTER`: Olay hiç işlenemez. Gövdesi JSON değildir, zarfı sözleşmeye uymuyordur, servisin bu olay türü için işleyicisi yoktur ya da kimliği daha önce başka türde bir olayda kullanılmıştır. İşleyici de `PermanentEventError` fırlatarak bunu bildirebilir. Olay beklemeden ölü mektup kuyruğuna gider.
 
 Veritabanına ulaşılamıyorsa ya da bağlantı havuzu doluysa sorun olayda değildir. `process_event` bu durumda cevap dönmez. 1 saniyeden başlayıp her seferinde iki katına çıkan aralıklarla yeniden dener, aralık en fazla 30 saniye olur. Böylece kısa bir kesinti olayların deneme hakkını bitirmez. `stop` işaretlenirse `RELEASE` döner. Sorgu iptali gibi sorgudan gelen veritabanı hataları bu kapsama girmez, onlar işleyici hatası sayılır.
 
-Her olay bir "process" adımı (span) açar. Adımın atası mesajın `traceparent` başlığındaki gönderim adımıdır. İşleyici outbox'a yeni bir olay yazarsa o olay da aynı izde kalır. Log'a olayın içeriği yazılmaz, yalnızca kimliği, türü ve sürümü yazılır.
+Her olay bir "process" adımı (span) açar. Adımın atası mesajın `traceparent` başlığındaki gönderim adımıdır. Başlık yoksa ya da okunamıyorsa olay izsiz işlenir, diğer başlıklara hiç bakılmaz. İşleyici outbox'a yeni bir olay yazarsa o olay da aynı izde kalır. Log'a olayın içeriği yazılmaz, yalnızca kimliği, türü ve sürümü yazılır.
 
 `run_consumer` kuyruğu `stop` işaretlenene kadar dinler ve her olayın cevabını RabbitMQ'ya iletir. Servisin worker süreci onu çalıştırır.
 
 - Aynı anda en fazla 10 olay işlenir (prefetch). Her olay veritabanı havuzundan bir bağlantı tutar. Havuz 15 bağlantı verdiği için prefetch ondan küçük kalmalı.
 - Olaylar aynı anda işlendiği için sıraları garanti değildir. Aynı kaydı değiştiren iki olay birlikte gelebilir. İşleyici bunu hesaba katar.
+- Öngörmediğim bir hata çıkarsa olay `RETRY` cevabı alır ve log'a `consumer.unexpected_error` yazılır. Cevapsız kalsaydı 10 olaylık sınırda yer tutardı, böyle birkaç olay servisi durdururdu.
 - Cevap RabbitMQ'ya gidemezse (kanal kapandı) yalnızca log'a yazılır. RabbitMQ olayı tekrar verir, olay işlendiyse `tbl_processed_events` onu yakalar.
 - `stop` işaretlenince yeni olay alınmaz. İşlenmekte olan olaylar en fazla 8 saniye beklenir, çünkü Docker SIGTERM'den sonra 10 saniye bekliyor. Bitmeyen olaylar kesilir ve deneme hakkı yemeden kuyruğa bırakılır.
 
