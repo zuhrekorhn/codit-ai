@@ -548,6 +548,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Olay kodunu servis yetkilerine hazırladım (#1125, PR #1128). RabbitMQ yetkisiz bir olayı reddederken yanındaki olaylar da düşüyor ve hep aynı turda yeniden deneniyordu. Relay artık her turda tek bir olay türü gönderiyor. Yetkisi kısıtlı bir kullanıcıyla denedim, 25 izinli olayın hepsi gitti, yalnızca yetkisiz olay kutuda kaldı. Başlığı bozuk bir olay artık dinleyen servisi durdurmuyor. Kimliği başka türde bir olayda kullanılmış olay da sessizce atlanmıyor, ölü mektup kuyruğuna gidiyor.
 - Altı servisin her birine kendi RabbitMQ kullanıcısını açtım (#1126, PR #1129). Kullanıcıları `rabbitmq-setup` adımı `.env`'deki altı yeni parolayla açıyor. Her kullanıcı yalnızca kendi kuyruğunu okuyabiliyor ve yalnızca kendi olay türlerini gönderebiliyor. Beklenen izinler olay şemalarından ve worker'ların kodundan geliyor. Yetkisiz gönderme ve okumanın reddedildiğini bir test geçici bir RabbitMQ'da deniyor. Servisler bu adımda hâlâ `codit` kullanıcısıyla bağlanıyor.
 - `chat` ile `model`'in aynı Redis parolasını kullandığını fark ettim ve onları ayırmak için #1130'u açtım. Acelesi yok, sırasını sonra belirleyeceğim.
+- Altı worker'ı kendi RabbitMQ kullanıcısına geçirdim (#1127, PR #1131). `codit` kullanıcısı artık yalnızca kurulumda, yönetim ekranında ve `scripts/smoke_check.py`'de kullanılıyor. Olay, gönderen kullanıcının adını taşıyor ve RabbitMQ bu adı bağlantıyla karşılaştırıyor. Dinleyen servis, o türü yayınlamaması gereken bir kullanıcıdan gelen olayı işlemiyor, ölü mektup kuyruğuna ayırıyor ve log'a `consumer.wrong_sender` yazıyor. Yerel ortamı yeniledim, altı worker da kendi kullanıcısıyla bağlandı. Bununla her servise ayrı RabbitMQ kullanıcısı işi (#1117) bitti.
 
 ## Sıradaki adım
 
@@ -555,7 +556,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-Yöneticiler sayfası (#305) bitti. Ondan ayırdığım üç küçük iş de bitti (#1078, #1079, #1080). Sistem sağlığı sayfası (#341) ve servislerin az yetkili ikinci veritabanı kullanıcısı (#369) da bitti. Sunucu hazırlığı da (#998) bitti. Şimdi her servise ayrı RabbitMQ kullanıcısını (#1117) yazıyorum. Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
+Yöneticiler sayfası (#305) bitti. Ondan ayırdığım üç küçük iş de bitti (#1078, #1079, #1080). Sistem sağlığı sayfası (#341) ve servislerin az yetkili ikinci veritabanı kullanıcısı (#369) da bitti. Sunucu hazırlığı (#998) ve her servise ayrı RabbitMQ kullanıcısı (#1117) da bitti. Sırada ödeme tabloları (#359) var. Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
 
 Sunucudan önce yerelde yapacaklarım şu sırayla:
 
@@ -565,8 +566,8 @@ Sunucudan önce yerelde yapacaklarım şu sırayla:
 4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de bitti. Yerelde yazılabildikleri için öne almıştım. İşlem geçmişini yöneticiye göre süzmeyi (#1078) ve günlük sınırlarda aynı anda yapılan değişikliği (#1079) ayrı iş yaptım. Kullanıcı raporunu kimin indirdiği de artık kaydediliyor (#1080), yani gerçek bir ikinci yönetici ekleyebilirim.
 5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).** Bitti. Issue açık kalıyor, çünkü ana anahtarı kasaya taşıma kısmını sunucuda yapacağım.
 6. **Sunucu hazırlığı (#998).** Bitti (#1109–#1116). Sistem artık sunucuya kurulabilir ve başkasına devredilebilir durumda.
-7. **Her servise ayrı RabbitMQ kullanıcısı (#1117).** Üç PR'ın ikisi bitti (#1125, #1126). Sırada servisleri yeni kullanıcılara geçirmek var (#1127). Sunucuyu kurmadan önce bitecek.
-8. **Abonelik ve ödeme tabloları (#359), planlar (#324) ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
+7. **Her servise ayrı RabbitMQ kullanıcısı (#1117).** Bitti (#1125, #1126, #1127). `chat` ile `model`'in Redis kullanıcılarını ayırmak ayrı bir iş (#1130), acelesi yok.
+8. **Abonelik ve ödeme tabloları (#359), planlar (#324) ve ödeme ekranları (#361).** Sıradaki iş bu, #359 ile başlayacağım. Sahte bir ödeme sayfasıyla deneyeceğim.
 9. **Plan değişikliği (#362), gelir ekranı (#364) ve bildirim e-postaları (#365).** Bu ikisi teslimi bekletmiyor.
 
 Sunucu gelince yapacaklarım: gerçek e-posta sağlayıcısı (#329), kurulum ve HTTPS (#326), ana anahtarın kasaya taşınması (#369), yedekleme (#327), izleme (#328), alarmlar (#342) ve son güvenlik taramasıyla yük testi (#370). Tam teslim burada tamamlanıyor.
