@@ -25,6 +25,15 @@ POSTGRES = yaml.safe_load((ROOT / "compose.yaml").read_text(encoding="utf-8"))["
     "postgres"
 ]
 INIT = ROOT / "infra" / "postgres" / "init"
+# media-jobs konteynerinin yerine geçer: yedekte bir bayt dizisi yazar, yüklemede onu ister.
+FAKE_FILES = """
+import sys
+if sys.argv[-1] == "save":
+    sys.stdout.buffer.write(b"dosyalar")
+elif sys.stdin.buffer.read() != b"dosyalar":
+    raise SystemExit("dosyalar gelmedi")
+"""
+FILES = db_backup.Container([sys.executable, "-c", FAKE_FILES])
 # Gerçek tablonun betiği ilgilendiren sütunları.
 TABLES = """
 CREATE TABLE tbl_outbox (id int PRIMARY KEY, published_at timestamptz,
@@ -87,7 +96,7 @@ def saved(
     servers: tuple[db_backup.Postgres, db_backup.Postgres],
     tmp_path_factory: pytest.TempPathFactory,
 ) -> Path:
-    return db_backup.backup(servers[0], tmp_path_factory.mktemp("yedek"), release="surum-1")
+    return db_backup.backup(servers[0], FILES, tmp_path_factory.mktemp("yedek"), release="surum-1")
 
 
 def test_yedek_butun_veritabanlarini_ve_surumu_icerir(saved: Path) -> None:
@@ -97,7 +106,8 @@ def test_yedek_butun_veritabanlarini_ve_surumu_icerir(saved: Path) -> None:
 
     assert set(db_backup.DATABASES) == created
     assert {path.stem for path in saved.glob("*.dump")} == created
-    assert set(manifest["sha256"]) == created
+    assert set(manifest["sha256"]) == {path.name for path in saved.iterdir()} - {"manifest.json"}
+    assert (saved / "files.tar").read_bytes() == b"dosyalar"
     assert manifest["release"] == "surum-1"
     assert manifest["postgres"].startswith("18.")
 
@@ -115,7 +125,7 @@ def test_geri_yukleme_sirasi_ve_sonucu(
             assert target.sql("chat", count) == "1"
         steps.append(service)
 
-    db_backup.restore(target, saved, migrate)
+    db_backup.restore(target, FILES, saved, migrate)
 
     assert steps == ["account", "billing", "chat", "media-jobs", "model", "usage"]
     assert target.sql("keycloak", "SELECT id FROM realm") == "7"
@@ -137,7 +147,7 @@ def test_geri_yukleme_sirasi_ve_sonucu(
 
     # Dolu veritabanının üstüne yazılmaz.
     with pytest.raises(SystemExit, match="boş değil"):
-        db_backup.restore(target, saved, migrate)
+        db_backup.restore(target, FILES, saved, migrate)
 
 
 def test_bozuk_yedek_hicbir_sey_yuklemeden_reddedilir(
@@ -148,14 +158,25 @@ def test_bozuk_yedek_hicbir_sey_yuklemeden_reddedilir(
     (tmp_path / "usage.dump").write_bytes(b"yarim")
 
     with pytest.raises(SystemExit, match=r"usage\.dump"):
-        db_backup.restore(servers[0], tmp_path, lambda _: None)
+        db_backup.restore(servers[0], FILES, tmp_path, lambda _: None)
 
 
 def test_yarida_kalan_yedek_tamam_gorunmez(tmp_path: Path) -> None:
     broken = db_backup.Postgres([sys.executable, "-c", "raise SystemExit(3)"])
 
     with pytest.raises(SystemExit):
-        db_backup.backup(broken, tmp_path, release="x")
+        db_backup.backup(broken, FILES, tmp_path, release="x")
+
+    assert not list(tmp_path.glob("*/manifest.json"))
+
+
+def test_dosyalar_alinamazsa_yedek_tamam_sayilmaz(
+    servers: tuple[db_backup.Postgres, db_backup.Postgres], tmp_path: Path
+) -> None:
+    broken = db_backup.Container([sys.executable, "-c", "raise SystemExit(3)"])
+
+    with pytest.raises(SystemExit):
+        db_backup.backup(servers[0], broken, tmp_path, release="x")
 
     assert not list(tmp_path.glob("*/manifest.json"))
 
@@ -169,7 +190,7 @@ def test_olaylari_dinleyenin_yedegi_gonderenden_once_alinir() -> None:
 
 
 @pytest.mark.parametrize(
-    ("running", "allowed"), [(["postgres"], True), (["postgres", "chat-worker"], False)]
+    ("running", "allowed"), [(["postgres", "storage"], True), (["postgres", "chat-worker"], False)]
 )
 def test_servisler_calisirken_geri_yuklenmez(
     monkeypatch: pytest.MonkeyPatch, running: list[str], allowed: bool
@@ -177,10 +198,10 @@ def test_servisler_calisirken_geri_yuklenmez(
     monkeypatch.setattr(db_backup, "_compose", lambda *_: "\n".join(running))
 
     if allowed:
-        db_backup.require_only_postgres()
+        db_backup.require_only_stores()
     else:
         with pytest.raises(SystemExit, match="chat-worker"):
-            db_backup.require_only_postgres()
+            db_backup.require_only_stores()
 
 
 def test_yeniden_gonderme_siniri_kimliklerin_saklama_suresinden_kisa() -> None:
