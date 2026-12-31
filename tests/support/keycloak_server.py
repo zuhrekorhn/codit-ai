@@ -22,6 +22,9 @@ ADMIN, MEMBER = "admin@codit.test", "kullanici@codit.test"
 # İki adımlı girişle gelen ayarlar. Bunlar çıkınca realm, güncellenmemiş eski haline döner.
 LOGIN_KEYS = ("authenticationFlows", "authenticatorConfig", "browserFlow", "resetCredentialsFlow")
 
+# Yönetici olay kaydını açan ayarlar.
+EVENT_KEYS = ("adminEventsEnabled", "adminEventsDetailsEnabled")
+
 
 def docker(*args: str) -> str:
     command = ["docker", *args]
@@ -127,8 +130,11 @@ def realm_file() -> dict[str, Any]:
 
 
 def old_realm_file() -> dict[str, Any]:
-    """İki adımlı girişten ve yönetici listesinden önce yüklenmiş bir realm."""
-    realm = {k: v for k, v in realm_file().items() if k not in LOGIN_KEYS}
+    """İki adımlı girişten ve yönetici listesinden önce, başka adreslerle yüklenmiş bir realm."""
+    text = json.dumps(realm_file()).replace("http://localhost:", "http://eski-adres.test:")
+    realm = {k: v for k, v in json.loads(text).items() if k not in LOGIN_KEYS + EVENT_KEYS}
+    del realm["attributes"]["adminEventsExpiration"]
+    realm["smtpServer"] = {"host": "eski-posta.test", "from": "eski@codit.test"}
     realm["requiredActions"] = [
         a for a in realm["requiredActions"] if a["alias"] != "CONFIGURE_TOTP"
     ]

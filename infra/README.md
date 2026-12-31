@@ -465,10 +465,10 @@ Realm'i #972'den önce yüklediysen e-posta ayarı kendiliğinden gelmez. Realm'
 docker compose --profile auth up -d --wait keycloak mailpit
 ```
 
-Sonra ayarı yaz. Kullanıcılar silinmez:
+Sonra e-posta temasını seç, ardından [`update-settings`](#ayarları-çalışan-realme-uygulamak) komutunu çalıştır. Kullanıcılar silinmez:
 
 ```powershell
-docker compose exec keycloak sh -c 'cd /tmp; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k update realms/codit --config $c -s emailTheme=codit -s smtpServer.host=$KEYCLOAK_SMTP_HOST -s smtpServer.port=$KEYCLOAK_SMTP_PORT -s smtpServer.from=$KEYCLOAK_SMTP_FROM -s smtpServer.fromDisplayName=Codit\ AI -s actionTokenGeneratedByUserLifespan=900; rm -f $c'
+docker compose exec keycloak sh -c 'cd /tmp; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k update realms/codit --config $c -s emailTheme=codit -s actionTokenGeneratedByUserLifespan=900; rm -f $c'
 ```
 
 ### Yönetici olay kaydı
@@ -477,7 +477,7 @@ Keycloak'ta yapılan her yönetim değişikliği Keycloak'ın kendi veritabanın
 
 Kaydı görmek için yönetim ekranında `codit` realm'ini seç, soldaki "Events" sayfasında "Admin events" sekmesini aç. Parolalar kayda geçmez, ama üyenin adı ve e-postası geçebilir. Bu yüzden kayıt 20 gün sonra silinir. Nedeni [DATA_RETENTION.md](../docs/DATA_RETENTION.md) dosyasında.
 
-Realm'i #1110'dan önce yüklediysen kayıt kapalıdır. Çalışan realm'i güncelleyen komutu #1111'de ekleyeceğim.
+Realm'i #1110'dan önce yüklediysen kayıt kapalıdır. [Ayarları çalışan realm'e uygulamak](#ayarları-çalışan-realme-uygulamak) bölümündeki komutla açılır.
 
 ### Panelin giriş teması
 
@@ -507,17 +507,27 @@ Bir metnin yeni sürümü çıkınca realm dosyasında o kutunun üç yerindeki 
 
 Bağlantıların adresi `baseUrl` ve `redirectUris` gibi `WEB_URL`'den gelir.
 
-Realm'i #286'dan önce yüklediysen ya da kutuları değiştirdiysen, yeni formu realm'i silmeden şu komutla yükleyebilirsin. Kullanıcılar yerinde kalır:
+Realm'i #286'dan önce yüklediysen ya da kutuları değiştirdiysen, yeni formu [aşağıdaki komutla](#ayarları-çalışan-realme-uygulamak) realm'i silmeden yükleyebilirsin.
+
+### Ayarları çalışan realm'e uygulamak
+
+Keycloak realm dosyasını yalnızca ilk kurulumda okur. Sitenin ya da panelin adresi, e-posta hesabı, olay kaydı ya da kayıt formu sonradan değişirse bu komut değişikliği çalışan realm'e yazar. Kullanıcılar ve açık oturumlar yerinde kalır:
 
 ```powershell
-uv run python -c "import json; p = json.load(open('infra/keycloak/realm/codit-realm.json', encoding='utf-8'))['components']['org.keycloak.userprofile.UserProfileProvider'][0]; print(json.dumps(json.loads(p['config']['kc.user.profile.config'][0])))" | docker compose exec -T keycloak sh -c 'cd /tmp; LC_ALL=C sed s/^[^{]*// > profil.json; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k update authentication/required-actions/VERIFY_PROFILE --config $c -r codit -s enabled=false && $k update users/profile --config $c -r codit -f profil.json; rm -f $c profil.json'
+uv run python scripts/keycloak_admin.py update-settings
 ```
+
+Komut değerleri `docker compose`'un Keycloak'a vereceği ayarlardan alır, yani `.env`'i değiştirmek yeter. Ekrana neyin değiştiğini yazar, parolayı yazmaz. İkinci kez çalıştırmanın zararı yok. Keycloak kayıtlı e-posta parolasını göstermediği için komut parolanın değişip değişmediğini bilemez ve onu her seferinde yeniden yazar.
+
+Bu ayarları yönetim ekranından elle değiştirdiysen komut onları dosyadaki hale döndürür. Diğer ayarlara dokunmaz. Giriş akışlarını `update-login`, `account`'un yetkilerini `update-permissions` günceller.
+
+Betik Keycloak'a `http://127.0.0.1:8080` adresinden bağlanır. Keycloak başka bir adresteyse onu `KEYCLOAK_URL` ortam değişkenine yaz. Betik yönetici parolasını o adrese gönderdiği için sunucuda çalıştır ya da `https` adresi kullan.
 
 ### Realm dosyasını değiştirince
 
 Realm'i #195'ten önce yüklediysen aşağıdaki gibi yeniden yükle. Yoksa onaylar token'a girmez ve `chat` her mesajı `403 consent_required` ile reddeder.
 
-Keycloak realm dosyasını yalnızca realm henüz yokken yükler. Realm varsa dosyadaki değişikliği görmez. Değişikliği yüklemek için realm'i silip Keycloak'ı yeniden başlatmak gerekir. Bu, ekranda yapılmış değişiklikleri ve kayıt olmuş kullanıcıları da siler. Yerelde bunun bir sakıncası yok.
+Keycloak realm dosyasını yalnızca realm henüz yokken yükler. Realm varsa dosyadaki değişikliği görmez. Adres, e-posta, olay kaydı ve kayıt formu için yukarıdaki komut yeter. Başka bir değişikliği yüklemek için realm'i silip Keycloak'ı yeniden başlatmak gerekir. Bu, ekranda yapılmış değişiklikleri ve kayıt olmuş kullanıcıları da siler. Yerelde bunun bir sakıncası yok.
 
 Realm'i yönetim ekranından silmek için soldaki menüden "Manage realms" sayfasını aç ve listeden `codit`'e tıkla. Sonra "Realm settings" sayfasında sağ üstteki "Action" menüsünden "Delete" de. Silme bitince Keycloak'ı yeniden başlat:
 
@@ -544,12 +554,12 @@ docker compose --profile auth up -d --wait keycloak
 Aşağıdaki komut istemciyi realm dosyasından okuyup ekler ve `codit-web`'in token'ından admin rolünü çıkarır. Sırrı konteynerin içinden alır, ekrana yazmaz:
 
 ```powershell
-uv run python -c "import json; c = next(c for c in json.load(open('infra/keycloak/realm/codit-realm.json', encoding='utf-8'))['clients'] if c['clientId'] == 'codit-admin'); del c['secret'], c['authenticationFlowBindingOverrides']; print(json.dumps(c))" | docker compose exec -T keycloak sh -c 'cd /tmp; LC_ALL=C sed s/^[^{]*// > panel.json; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k create clients --config $c -r codit -f panel.json -s secret=$KEYCLOAK_PANEL_CLIENT_SECRET && id=$($k get clients --config $c -r codit -q clientId=codit-web --fields id --format csv --noquotes) && (echo [; $k get roles/user --config $c -r codit; echo ]) | $k create clients/$id/scope-mappings/realm --config $c -r codit -f - && $k update clients/$id --config $c -r codit -s fullScopeAllowed=false; rm -f $c panel.json'
+uv run python -c "import json; c = next(c for c in json.load(open('infra/keycloak/realm/codit-realm.json', encoding='utf-8'))['clients'] if c['clientId'] == 'codit-admin'); del c['secret'], c['baseUrl'], c['redirectUris'], c['authenticationFlowBindingOverrides']; print(json.dumps(c))" | docker compose exec -T keycloak sh -c 'cd /tmp; LC_ALL=C sed s/^[^{]*// > panel.json; k=/opt/keycloak/bin/kcadm.sh; c=/tmp/kcadm.config; $k config credentials --config $c --server http://localhost:8080 --realm master --user admin --password $KC_BOOTSTRAP_ADMIN_PASSWORD && $k create clients --config $c -r codit -f panel.json -s secret=$KEYCLOAK_PANEL_CLIENT_SECRET && id=$($k get clients --config $c -r codit -q clientId=codit-web --fields id --format csv --noquotes) && (echo [; $k get roles/user --config $c -r codit; echo ]) | $k create clients/$id/scope-mappings/realm --config $c -r codit -f - && $k update clients/$id --config $c -r codit -s fullScopeAllowed=false; rm -f $c panel.json'
 ```
 
 Komutu ikinci kez çalıştırırsan istemci zaten var diye hata verir ve hiçbir şeyi değiştirmez.
 
-Bu komut istemciyi telefon kodu olmadan ekler. Ardından aşağıdaki `update-login` komutunu da çalıştır.
+Bu komut istemciyi adresi ve telefon kodu olmadan ekler. Ardından yukarıdaki `update-settings` ve aşağıdaki `update-login` komutlarını da çalıştır. `update-settings` çalışmadan panele giriş yapılamaz.
 
 ### Yöneticinin iki adımlı girişi
 

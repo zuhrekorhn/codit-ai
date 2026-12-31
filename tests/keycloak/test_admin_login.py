@@ -9,6 +9,7 @@ yalnızca istenince çalışırlar (tests/keycloak/README.md).
 
 import asyncio
 import contextlib
+import json
 import os
 import subprocess
 import uuid
@@ -25,6 +26,7 @@ from keycloak_admin import (
     unlock,
     update_login,
     update_permissions,
+    update_settings,
 )
 from keycloak_server import (
     ADMIN,
@@ -48,6 +50,13 @@ pytestmark = pytest.mark.skipif(
     reason="gerçek Keycloak ister, KEYCLOAK_LOGIN_TESTS=1 ile çalışır",
 )
 NEW_PASSWORD = "yeni-deneme-parolasi"
+ALL_SETTINGS = [
+    "e-posta",
+    "yönetici olay kaydı",
+    "codit-web adresleri",
+    "codit-admin adresleri",
+    "kayıt formu",
+]
 
 
 @pytest.fixture(scope="session")
@@ -94,6 +103,7 @@ def _realm(request: pytest.FixtureRequest, _containers: Server) -> Server:
         load_realm(server, realm_file())
     else:
         load_realm(server, old_realm_file())
+        assert update_settings(server.admin, realm_file()) == ALL_SETTINGS
         update_login(server.admin, realm_file())
         assert update_permissions(server.admin, realm_file()) == ["view-realm"]
     return server
@@ -547,3 +557,70 @@ def test_silinen_hesabin_epostasi_yonetici_kaydinda_kalmaz(server: Server) -> No
     assert [event["operationType"] for event in events] == ["DELETE", "UPDATE"]
     assert all(event["representation"] for event in events)
     assert email not in str(events)
+
+
+# Çalışan realm'in ayarları
+
+
+def test_ayarlar_ikinci_kez_uygulaninca_bir_sey_degismez(server: Server) -> None:
+    before = server.admin.call("GET", "")
+
+    assert update_settings(server.admin, realm_file()) == []
+
+    assert server.admin.call("GET", "") == before
+    assert before["adminEventsEnabled"] is True
+    assert before["adminEventsDetailsEnabled"] is True
+    assert before["attributes"]["adminEventsExpiration"] == "1728000"
+    # Realm'in diğer özellikleri yerinde kalır.
+    assert before["attributes"]["actionTokenGeneratedByUserLifespan.verify-email"] == "86400"
+
+
+def test_degisen_adres_calisan_realme_gecer(server: Server) -> None:
+    (before,) = server.admin.call("GET", "/clients", clientId="codit-web")
+    moved = json.loads(
+        json.dumps(realm_file()).replace("http://localhost:3000", "https://site.test")
+    )
+    try:
+        assert update_settings(server.admin, moved) == ["codit-web adresleri", "kayıt formu"]
+
+        (after,) = server.admin.call("GET", "/clients", clientId="codit-web")
+        assert after["baseUrl"] == "https://site.test/"
+        assert after["redirectUris"] == ["https://site.test/auth/callback"]
+        # İstemcinin sırrı ve diğer ayarları aynı kalır.
+        addresses = {name: before[name] for name in ("baseUrl", "redirectUris")}
+        assert after | addresses == before
+        profile = json.dumps(server.admin.call("GET", "/users/profile"))
+        assert profile.count("https://site.test/yasal/") == 3
+    finally:
+        update_settings(server.admin, realm_file())
+
+
+def test_yeni_eposta_parolasi_yazilir_ve_kayda_gecmez(server: Server) -> None:
+    """Keycloak kayıtlı parolayı göstermez, bu yüzden parola her seferinde yeniden yazılır."""
+    realm = realm_file()
+    realm["smtpServer"] |= {"auth": "true", "user": "posta", "password": "ilk-eposta-parolasi"}
+    try:
+        assert update_settings(server.admin, realm) == ["e-posta"]
+        server.admin.call("DELETE", "/admin-events")
+        realm["smtpServer"]["password"] = "yeni-eposta-parolasi"
+        assert update_settings(server.admin, realm) == []
+
+        assert server.admin.call("GET", "")["smtpServer"]["password"] == "**********"
+        events = str(server.admin.call("GET", "/admin-events"))
+        assert "REALM" in events
+        assert "yeni-eposta-parolasi" not in events
+        assert CLIENT_SECRET not in events
+    finally:
+        update_settings(server.admin, realm_file())
+
+
+def test_istemci_yoksa_hicbir_sey_yazmadan_durur(server: Server) -> None:
+    realm = realm_file()
+    (panel,) = [c for c in realm["clients"] if c["clientId"] == "codit-admin"]
+    panel["clientId"] = "olmayan-istemci"
+    realm["smtpServer"]["from"] = "baska@codit.test"
+
+    with pytest.raises(SystemExit, match="olmayan-istemci"):
+        update_settings(server.admin, realm)
+
+    assert server.admin.call("GET", "")["smtpServer"]["from"] == "codit@codit.test"
