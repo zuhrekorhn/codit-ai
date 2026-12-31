@@ -1,8 +1,8 @@
 """Outbox relay: giden kutusundaki (tbl_outbox) olayları RabbitMQ'ya taşır.
 
-Her turda gönderilmemiş satırlar kilitlenir (FOR UPDATE SKIP LOCKED), olaylar codit.events
-exchange'ine gönderilir ve RabbitMQ'nun onayı (publisher confirm) beklenir. Yalnızca
-onaylanan satırlar gönderildi olarak işaretlenir, sonra commit edilir.
+Her turda tek bir olay türünün gönderilmemiş satırları kilitlenir (FOR UPDATE SKIP LOCKED),
+olaylar codit.events exchange'ine gönderilir ve RabbitMQ'nun onayı (publisher confirm)
+beklenir. Yalnızca onaylanan satırlar gönderildi olarak işaretlenir, sonra commit edilir.
 
 Teslim "en az bir kez"dir. Relay gönderdikten sonra ama commit'ten önce çökerse olay
 ikinci kez gider. Dinleyen servisler tekrar gelen olayı event_id ile tanır (#43).
@@ -22,7 +22,7 @@ import aio_pika
 from aio_pika.abc import AbstractExchange
 from opentelemetry import trace
 from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
-from sqlalchemy import Row, Table, func, select, update
+from sqlalchemy import Row, Table, and_, func, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession
 
 from codit_platform.gauges import task_succeeded
@@ -34,13 +34,13 @@ _propagator = TraceContextTextMapPropagator()
 Producer = Literal["account", "chat", "model", "billing", "usage", "media-jobs"]
 
 EXCHANGE = "codit.events"
-# Bir turda en fazla bu kadar olay gönderilir. Satırlar tur boyunca kilitli kalır.
+# Bir turda tek bir türden en fazla bu kadar olay gönderilir. Satırlar tur boyunca kilitli kalır.
 BATCH_SIZE = 100
 # RabbitMQ'nun onayı en fazla bu kadar beklenir. Süre dolarsa olay kutuda kalır.
 CONFIRM_TIMEOUT_SECONDS = 10.0
 # Bir tur bu süreyi aşarsa relay takılmış sayılır ve süreç kendini kapatır.
 TURN_TIMEOUT_SECONDS = 30.0
-# Kutuda sırası gelmiş olay azken ya da bir olay gidemediğinde sonraki tura kadar beklenir.
+# Bir turda hiç olay gitmediyse (kutu boş ya da gidemedi) sonraki tura kadar beklenir.
 IDLE_SECONDS = 0.5
 # Gidemeyen olay ilk seferde bu kadar bekletilir, her denemede süre ikiye katlanır.
 RETRY_FIRST_SECONDS = 1.0
@@ -115,7 +115,11 @@ async def relay_once(
     producer: Producer,
     tracer: trace.Tracer = _tracer,
 ) -> int:
-    """Tek bir tur: bekleyen olayları gönderir ve gönderilen olay sayısını döner.
+    """Tek bir tur: sırası gelen türün olaylarını gönderir ve gönderilen olay sayısını döner.
+
+    Her turda tek bir tür gider, en uzun süredir bekleyen olayın türü. RabbitMQ servisin
+    yetkisi olmayan bir türü reddederken kanalı kapatır ve o sırada yolda olan bütün olaylar
+    düşer. Türler birlikte gitseydi reddedilen tür diğerlerini de durdururdu.
 
     Gidemeyen bir olay (RabbitMQ geri çevirdi, onay gelmedi) kutuda kalır ve artan
     aralıklarla, en geç dakikada bir yeniden denenir. Beklerken turda yer tutmaz, bu yüzden
@@ -125,11 +129,15 @@ async def relay_once(
     Exchange'in kanalı on_return_raises=True ile açılmış olmalı. Yoksa RabbitMQ'nun
     geri çevirdiği (hiçbir kuyruğa gitmeyen) olay hata sayılmaz ve kaybolur.
     """
+    due = and_(table.c.published_at.is_(None), table.c.next_attempt_at <= func.now())
+    next_type = (
+        select(table.c.event_type).where(due).order_by(table.c.next_attempt_at).limit(1)
+    ).scalar_subquery()
     async with AsyncSession(engine) as session, session.begin():
         rows = (
             await session.execute(
                 select(table)
-                .where(table.c.published_at.is_(None), table.c.next_attempt_at <= func.now())
+                .where(due, table.c.event_type == next_type)
                 .order_by(table.c.next_attempt_at)
                 .limit(BATCH_SIZE)
                 .with_for_update(skip_locked=True)
@@ -215,8 +223,8 @@ async def run_relay(
                 logger.error("outbox.relay_failed", extra={"error": type(error).__name__})
                 sent = 0
 
-            # Tur doluysa kutuda bekleyen başka olay olabilir, beklemeden devam edilir.
-            if sent < BATCH_SIZE:
+            # Olay gittiyse kutuda başka türden olay olabilir, beklemeden devam edilir.
+            if sent == 0:
                 with contextlib.suppress(TimeoutError):
                     await asyncio.wait_for(stop.wait(), IDLE_SECONDS)
         logger.info("outbox.relay_stopped", extra={"producer": producer})
