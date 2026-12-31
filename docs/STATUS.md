@@ -539,6 +539,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Keycloak'ın sunucuda farklı olan ayarları artık dışarıdan veriliyor (#1110, PR #1119). Sitenin ve panelin adresleri `WEB_URL` ve `ADMIN_URL`'den, e-posta hesabı `KEYCLOAK_SMTP_*` ayarlarından geliyor. Yerelde hiçbir şey değişmedi, e-postalar yine Mailpit'e gidiyor. Şifreli bağlantı ve parola isteyen bir sunucuya e-posta göndermeyi geçici bir Keycloak'ta denedim, gitti.
 - Keycloak'ın yönetici olay kaydını ayrıntısıyla açtım, kayıt 20 gün sonra siliniyor (#1110). Denerken Keycloak'ın sildiği kişinin e-postasını bu kayda yazdığını gördüm. Böyle kalsaydı 25 günde silme sözüm tutulmazdı. Bu yüzden `account` artık silmeden önce e-postayı kişiyi göstermeyen bir değerle değiştiriyor. Daha önce yüklenmiş realm'de, yani yerelde, kayıt #1111'e kadar kapalı kalıyor.
 - Değişen ayarları çalışan Keycloak'a uygulayan komutu yazdım (#1111, PR #1120). `keycloak_admin.py update-settings` adresleri, e-posta hesabını, yönetici olay kaydını ve kayıt formunu kullanıcıları silmeden güncelliyor. Yerelde çalıştırdım, olay kaydı artık açık. README'deki iki eski komut #1110'dan sonra Keycloak'a gerçek adres yerine `${WEB_URL}` yazacaktı, onları da düzelttim.
+- Servislerin canlı ayarlarını yazdım (#1112, PR #1121). `compose.prod.yaml`, `compose.yaml`'ın üstüne biniyor. Servisler hazır imajlarla açılıyor, sahte modeller ve test kullanıcıları yok, log'ların boyutu sınırlı. Gereken ayarların listesi `.env.production.example` dosyasında. Bu ayarı boş bir veritabanıyla baştan sona açtım, bütün parçalar bir dakikada hazır oldu. Yerel ortam da açıkken Docker'ın 6 GB belleği yetmiyor ve Docker kilitleniyor. Canlı ayarı bu bilgisayarda denerken önce yerel ortamı durduruyorum.
 
 ## Sıradaki adım
 
@@ -555,7 +556,7 @@ Sunucudan önce yerelde yapacaklarım şu sırayla:
 3. **Yöneticiler için iki adımlı giriş (#306).** Bitti. Panel internete açılmadan önce her yönetici telefonunu tanıtmış olacak ve en az iki yönetici olacak (#998).
 4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de bitti. Yerelde yazılabildikleri için öne almıştım. İşlem geçmişini yöneticiye göre süzmeyi (#1078) ve günlük sınırlarda aynı anda yapılan değişikliği (#1079) ayrı iş yaptım. Kullanıcı raporunu kimin indirdiği de artık kaydediliyor (#1080), yani gerçek bir ikinci yönetici ekleyebilirim.
 5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).** Bitti. Issue açık kalıyor, çünkü ana anahtarı kasaya taşıma kısmını sunucuda yapacağım.
-6. **Sunucu hazırlığı (#998).** Bu iş sürüyor. İlk üç parçası bitti (#1109, #1110, #1111). Sırada servislerin canlı ayarları var (#1112). Sonra dış erişim ve HTTPS (#1113), veritabanı yedeği (#1114), dosya yedeği ve tam deneme (#1115), son olarak belgeler (#1116) gelecek. **Bu bitince sistem teslim edilebilir olacak.**
+6. **Sunucu hazırlığı (#998).** Bu iş sürüyor. İlk dört parçası bitti (#1109, #1110, #1111, #1112). Sırada dış erişim ve HTTPS var (#1113). Sonra veritabanı yedeği (#1114), dosya yedeği ve tam deneme (#1115), son olarak belgeler (#1116) gelecek. **Bu bitince sistem teslim edilebilir olacak.**
 7. **Her servise ayrı RabbitMQ kullanıcısı (#1117).** Sunucuyu kurmadan önce bitecek.
 8. **Abonelik ve ödeme tabloları (#359), planlar (#324) ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
 9. **Plan değişikliği (#362), gelir ekranı (#364) ve bildirim e-postaları (#365).** Bu ikisi teslimi bekletmiyor.
@@ -632,6 +633,8 @@ Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 - **Admin işlemlerinin kaydı (10 Aralık, ADR 0008).** Her servis kaydı kendi `tbl_audit_logs` tablosunda, değişiklikle aynı transaction'da tutuyor.
 
 ## Açık sorular ve engeller
+- Canlıda dosyalar hangi depoda duracak? Yönetilen bir S3 hizmeti ya da sunucuda kendi kuracağım SeaweedFS olabilir (ADR 0016). Canlı ayar ikisine de açık, ama depo seçilmeden canlı ortam açılamıyor.
+- Canlıda izleme (log, ölçüm ve iz toplama) henüz yok. `compose.prod.yaml` yereldeki `otel-lgtm`'i açmıyor. Log'lar yalnızca sunucudaki konteynerlerde duruyor.
 - E-postalar yalnızca yerelde görünüyor, gerçek adreslere gitmiyor. Bunun için alan adı ve bir e-posta sağlayıcısı gerekiyor (#329).
 - PostgreSQL'in benzersizlik hatası, çakışan değeri kendi ayrıntı satırında yazıyor (`Key (email)=(...) already exists`). `hide_parameters` bunu gizlemiyor. account'un `keycloak_sub` alanında bunu `ON CONFLICT DO NOTHING` ile çözdüm, çakışma hata vermiyor. Kişisel veri taşıyan bir alana UNIQUE koyan sonraki tablolarda da aynısını yapacağım.
 - Repo şimdilik kişisel GitHub hesabında; Codit organizasyonu açılınca oraya taşıyacağım. Repoyu bilerek herkese açık tutuyorum, çünkü özelken GitHub'ın ücretsiz sınırı dolmuştu. Git e-postasını GitHub'ın noreply adresine çevireceğim.
