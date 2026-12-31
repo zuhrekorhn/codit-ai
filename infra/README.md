@@ -111,7 +111,32 @@ docker compose --profile apps up -d
 
 Docker dışında elle açtığın bir servis `.env`'deki `*_DATABASE_URL` adresini kullanır. O adres sahip kullanıcınındır, çünkü `alembic` komutu da aynı ayarı okur ve tablo açabilmesi gerekir.
 
-Tek bir veritabanının yedeği (`pg_dump`) kullanıcıları içermez. Boş bir PostgreSQL'e dönerken önce iki betikle kullanıcıları aç, sonra yedeği yükle, en son `migrate` adımlarını çalıştır.
+### Yedek ve geri yükleme
+
+Sekiz veritabanının yedeğini bu komut alır. Servisler çalışmaya devam eder:
+
+```
+uv run python scripts/db_backup.py backup
+```
+
+Yedek `backups/<tarih>` klasörüne yazılır, başka bir yer `--folder` ile verilir. Klasörde her veritabanı için bir dosya ve `manifest.json` var. O dosyada yedeğin tarihi, çalışan sürüm, PostgreSQL'in sürümü ve dosyaların özetleri yazar. `manifest.json` en son yazıldığı için onun olmadığı klasör yarım kalmış bir yedektir.
+
+Yedekte kullanıcıların e-postaları ve adları açık durur, bu yüzden klasör sunucuda yalnızca yedeği alan kullanıcıya açık ve repoya girmez. Mesajlar ve sağlayıcı anahtarları şifreli. Onları açan `CHAT_MASTER_KEYS`, `MEDIA_JOBS_MASTER_KEYS` ve `LITELLM_SALT_KEY` yedeğin içinde yok ve yanında da durmamalı (ADR 0009). Yedeğin düzenli alınması ve başka bir yere kopyalanması #327'de. Dosya deposunun yedeği bu komutta yok.
+
+Geri yükleme yalnızca boş bir PostgreSQL'e yapılır. Yeni bir sunucuda sırası şöyle:
+
+1. `.env` dosyasını yedeğin alındığı sunucudaki sırlarla doldur. Ana anahtarlar ya da Keycloak'ın istemci sırları farklıysa mesajlar açılmaz ve giriş çalışmaz. `IMAGE_TAG`, `manifest.json`'daki sürüm ya da daha yenisi olmalı.
+2. Yedeği yükle. Komut PostgreSQL'i kendisi açar, başka bir parça açıksa durur:
+   ```
+   uv run python scripts/db_backup.py restore backups/<tarih>
+   ```
+3. Bütün parçaları aç: `docker compose up -d`
+
+Komut önce dosyaların bozulmadığına ve veritabanlarının boş olduğuna bakar. Sonra kullanıcıları açar, yedeği yükler ve `migrate` adımlarını çalıştırır. Yükleme yarıda kalırsa PostgreSQL'i yeniden boşaltıp baştan başlamak gerekir. Dolu bir sunucuda da önce o anki halin yedeğini al, sonra bütün parçaları `docker compose down` ile kapatıp yalnızca PostgreSQL'in volume'unu sil (`docker volume rm codit-ai_postgres-data`). Bu silme geri alınamaz.
+
+Veritabanlarının yedeği aynı anda alınmıyor. Arada gönderilen bir olay, gönderen serviste gönderilmiş görünür ama dinleyen servisin yedeğinde olmayabilir. Bu yüzden komut son olarak giden kutusundaki (`tbl_outbox`) olayları yeniden gönderilecek diye işaretler. Kutuda son 7 günün olayları durur. Dinleyen servis işlediği olayı kimliğinden tanıyıp atlar, kredi iki kez düşmez. O kimlikler 90 gün saklandığı için 80 günden eski olaylar yeniden gönderilmez.
+
+Yedekten sonra silinmiş hesaplar ve sohbetler geri yüklemeyle geri gelir. Onları yeniden silmek gerekir ([DATA_RETENTION.md](../docs/DATA_RETENTION.md)). Elle bakılacakların listesini #1116'da yazacağım.
 
 ### Bağlantı bilgileri
 
