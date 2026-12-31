@@ -7,6 +7,8 @@ Tek arayüzden birden fazla AI modeline (Claude, GPT, Gemini, DeepSeek, fal.ai) 
 - Yol haritası: [docs/ROADMAP.md](docs/ROADMAP.md)
 - Güncel durum: [docs/STATUS.md](docs/STATUS.md)
 - Projenin kısa özeti: [docs/PROJE_OZETI.md](docs/PROJE_OZETI.md)
+- Sunucuya kurulum ve güncelleme: [docs/KURULUM.md](docs/KURULUM.md)
+- Devir belgesi, bir şey bozulunca ne yapılır: [docs/DEVIR.md](docs/DEVIR.md)
 - Kararlar: [docs/adr/](docs/adr/)
 - Çalışma kuralları: [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md)
 

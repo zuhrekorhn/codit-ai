@@ -32,6 +32,8 @@ Altı `*_APP_DB_PASSWORD` satırı da 30 Aralık 2026'da eklendi. Eski bir `.env
 
 ## Canlı ayarlar
 
+Sunucuda kurulumun ve güncellemenin adımları [KURULUM.md](../docs/KURULUM.md)'de. Bu bölüm canlı ayarın yerelden neden ve nasıl farklı olduğunu anlatır.
+
 Canlıda `compose.yaml`'ın üstüne `compose.prod.yaml` biner. İkinci dosyada yalnızca yerelden farklı olanlar yazıyor. Sunucuda `.env.production.example` dosyası `.env` adıyla kopyalanır ve boş yerleri doldurulur. Hangi dosyaların okunacağı ve hangi parçaların açılacağı da o dosyada yazdığı için komutlar yereldekiyle aynı:
 
 ```
@@ -135,11 +137,11 @@ Geri yükleme yalnızca boş bir PostgreSQL'e yapılır. Depoda duran dosyalar s
 3. Bütün parçaları aç: `docker compose up -d`
 4. Sitenin adresi yedeğin alındığı yerdekinden farklıysa Keycloak'a yeni adresleri yaz: `uv run python scripts/keycloak_admin.py update-settings`
 
-Komut önce dosyaların bozulmadığına ve veritabanlarının boş olduğuna bakar. Sonra görselleri depoya yazar, kullanıcıları açar, veritabanlarını yükler ve `migrate` adımlarını çalıştırır. Yükleme yarıda kalırsa PostgreSQL'i yeniden boşaltıp baştan başlamak gerekir. Dolu bir sunucuda da önce o anki halin yedeğini al, sonra bütün parçaları `docker compose down` ile kapatıp yalnızca PostgreSQL'in volume'unu sil (`docker volume rm codit-ai_postgres-data`). Bu silme geri alınamaz.
+Komut önce dosyaların bozulmadığına ve veritabanlarının boş olduğuna bakar. Sonra görselleri depoya yazar, kullanıcıları açar, veritabanlarını yükler ve `migrate` adımlarını çalıştırır. Yükleme yarıda kalırsa PostgreSQL'i yeniden boşaltıp baştan başlamak gerekir. Dolu bir sunucuda da önce o anki halin yedeğini al, sonra bütün parçaları `docker compose down` ile kapatıp PostgreSQL'in ve RabbitMQ'nun volume'larını sil (`docker volume rm codit-ai_postgres-data codit-ai_rabbitmq-data`). RabbitMQ'yu da siliyorum, çünkü kuyruklarında yedekten sonraki olaylar kalmış olabilir ve bunlar eski veritabanına işlenirdi. Yedekteki son 7 günün olayları zaten yeniden gönderiliyor. Bu silme geri alınamaz.
 
 Veritabanlarının yedeği aynı anda alınmıyor. Arada gönderilen bir olay, gönderen serviste gönderilmiş görünür ama dinleyen servisin yedeğinde olmayabilir. Bu yüzden komut son olarak giden kutusundaki (`tbl_outbox`) olayları yeniden gönderilecek diye işaretler. Kutuda son 7 günün olayları durur. Dinleyen servis işlediği olayı kimliğinden tanıyıp atlar, kredi iki kez düşmez. O kimlikler 90 gün saklandığı için 80 günden eski olaylar yeniden gönderilmez.
 
-Yedekten sonra silinmiş hesaplar ve sohbetler geri yüklemeyle geri gelir. Onları yeniden silmek gerekir ([DATA_RETENTION.md](../docs/DATA_RETENTION.md)). Elle bakılacakların listesini #1116'da yazacağım.
+Yedekten sonra silinmiş hesaplar ve sohbetler geri yüklemeyle geri gelir. Onları yeniden silmek gerekir ([DATA_RETENTION.md](../docs/DATA_RETENTION.md)). Elle bakılacakların listesi [KURULUM.md](../docs/KURULUM.md#döndükten-sonra-elle-bakılacaklar)'de.
 
 31 Aralık 2026'da yerel verilerimi canlı ayarla boş bir ortama yükledim. Yedek 7 saniyede alındı ve 20 MB tuttu. Yükleme 33 saniye, bütün parçaların açılması 55 saniye sürdü. Siteye girip 14 sohbetteki 121 mesajı ve 3 görseli açtım. İmajları indirme süresi buna dahil değil.
 
@@ -934,23 +936,23 @@ Tarama yalnızca servislerin imajlarına bakar. PostgreSQL, Keycloak gibi hazır
 
 ## İmajların gönderilmesi
 
-`main`'e giren her sürümün yedi imajını CI GHCR'a, yani GitHub'ın imaj deposuna gönderiyor. Sunucu kodu derlemeyecek, hazır imajları buradan indirecek.
+`main`'e giren her sürümün sekiz imajını CI GHCR'a, yani GitHub'ın imaj deposuna gönderiyor. Sunucu kodu derlemeyecek, hazır imajları buradan indirecek.
 
-İmajların adı şöyle: `ghcr.io/zuhrekorhn/codit-ai/<ad>:<commit>`. Ad `account`, `billing`, `chat`, `model`, `usage`, `web` ya da `admin` oluyor. Commit 40 karakterlik tam numara. `latest` etiketi yok, çünkü hangi sürümün çalıştığını ondan anlayamam.
+İmajların adı şöyle: `ghcr.io/zuhrekorhn/codit-ai/<ad>:<commit>`. Ad `account`, `billing`, `chat`, `media-jobs`, `model`, `usage`, `web` ya da `admin` oluyor. Commit 40 karakterlik tam numara. `latest` etiketi yok, çünkü hangi sürümün çalıştığını ondan anlayamam.
 
 - Önce testler geçer, sonra imaj derlenir, açılıp denenir ve güvenlik taramasından geçer. Depoya giden imaj taranan imajın kendisidir.
 - PR'lar depoya yazamaz. İzin yalnızca `main`'de çalışan işte var.
 - Var olan bir etiketin üstüne yazmıyorum. Aynı çalışmayı tekrar başlatırsam yalnızca eksik kalan imajlar gider.
 - Bir imaj depoya ilk kez gönderilirken GHCR `denied` diyebiliyor. İlk gönderimde altı imajda böyle oldu, başarısız işleri tekrar başlatınca hepsi geçti.
-- Yedi iş birbirinden bağımsız. Biri kırmızı olursa o sürümün depoda altı imajı kalır. Bu yüzden bir sürümü kullanmadan önce yedisinin de orada olduğuna bakmak gerekiyor.
+- Sekiz iş birbirinden bağımsız. Biri kırmızı olursa o sürümün depoda yedi imajı kalır. Bu yüzden bir sürümü kullanmadan önce sekizinin de orada olduğuna bakmak gerekiyor.
 
 Repo herkese açık olduğu için imajları da herkes indirebiliyor, GitHub'a giriş yapmak gerekmiyor. Bu yüzden sunucuya da bir anahtar koymayacağım. İmajların içinde sır yok, ayarların hepsi konteyner açılırken veriliyor. İmaja sır koyan bir Dockerfile satırı yazılmamalı.
 
-Bir sürümün yedi imajını indirmek için PowerShell'de:
+Bir sürümün sekiz imajını indirmek için PowerShell'de:
 
 ```
 $commit = git rev-parse origin/main
-"account", "billing", "chat", "model", "usage", "web", "admin" | ForEach-Object { docker pull "ghcr.io/zuhrekorhn/codit-ai/${_}:$commit" }
+"account", "billing", "chat", "media-jobs", "model", "usage", "web", "admin" | ForEach-Object { docker pull "ghcr.io/zuhrekorhn/codit-ai/${_}:$commit" }
 ```
 
 Eski sürüme dönmek için aynı komutu eski commit'in numarasıyla çalıştırırım ve konteynerleri o imajlarla açarım. Veritabanı geri dönmez, bu yüzden bir migration eski kodu bozmayacak şekilde yazılmalı. Sunucudaki dağıtımı ve otomatik geri dönüşü #326'da yapacağım.
@@ -958,6 +960,8 @@ Eski sürüme dönmek için aynı komutu eski commit'in numarasıyla çalıştı
 ## Yayına alma sırası
 
 Yerelde bütün servisler birlikte güncellenir, sıra önemli değildir. Canlıda servisler tek tek güncellenir ve bir süre eski sürümle yeni sürüm yan yana çalışır. Bir servis, diğerinin henüz göndermediği bir alanı zorunlu tutuyorsa o arada hata çıkar.
+
+Bir güncellemenin adımları [KURULUM.md](../docs/KURULUM.md#3-yeni-sürüme-geçmek)'de. Aşağıdaki tablo o sıraya ek olarak uyulması gereken değişiklikleri tutar.
 
 Kuralım şu: yeni bir alanı önce gönderen servisi güncellerim, sonra okuyan servisi. Geri alırken sıra tersine döner.
 

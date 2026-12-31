@@ -543,6 +543,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Dış erişimi ve HTTPS'i yazdım (#1113, PR #1122). Canlıda dışarıya yalnızca site, panel ve giriş sayfaları açılıyor. Servislerin adresleri, Keycloak'ın yönetim ekranı ve `master` realm'i dışarıdan 404 alıyor. Keycloak canlı modda çalışıyor. Kendi ürettiğim sertifikayla üye ve yönetici olarak girdim, kapalı olması gereken 27 adresi denedim. Ziyaretçinin gerçek IP'si Keycloak'a ve `account`'a doğru ulaşıyor, başlığa yazılan sahte adres siliniyor. Bu denemeyi yerel ortamı kapatmadan, gereken yedi parçayla yaptım. Bütün parçaların birlikte denemesi #1115'te.
 - Veritabanlarını yedekleyen ve geri yükleyen betiği yazdım (#1114, PR #1123). `db_backup.py backup` sekiz veritabanının yedeğini alıyor, `restore` boş bir PostgreSQL'e yüklüyor. Yükledikten sonra giden kutusundaki olayları yeniden gönderiyor, çünkü yedekler aynı anda alınmıyor ve aradaki olay kaybolabiliyor. Yerel veritabanlarımın yedeğini ayrı bir ortama yükledim, 308 tablonun hepsinde satır sayısı aynı çıktı. O kopyada bilerek sildiğim kullanım kaydı olaylar yeniden gidince geri geldi, kredi defteri değişmedi.
 - Yedek artık görselleri de kapsıyor (#1115, PR #1124). Görselleri `media-jobs`'un imajı S3 üzerinden kopyalıyor, bu yüzden canlıda hangi depoyu seçersem seçeyim aynı komut çalışıyor. Yerel verilerimin yedeğini canlı ayarla boş bir ortama yükledim ve bütün parçaları birlikte açtım. Siteye HTTPS ile girdim, 14 sohbetteki 121 mesaj ve 3 görsel açıldı. Yedek 7 saniyede alındı, yükleme 33 saniye, açılış 55 saniye sürdü. Her yedek bütün görselleri baştan kopyalıyor, görseller çoğalınca yalnızca yenileri kopyalamam gerekecek (#327).
+- Kurulum ve devir belgelerini yazdım (#1116), sunucu hazırlığı (#998) bununla bitti. `docs/KURULUM.md` boş sunucuda kurulumu, ilk yöneticiyi, güncelleme sırasını, yedekten dönünce bakılacakları ve sırları anlatıyor. `docs/DEVIR.md` nereye bakılacağını ve bir şey bozulunca ne yapılacağını anlatıyor. Boş bir veritabanında hangi ayarların kendiliğinden geldiğine baktım. RabbitMQ'nun parolasıyla Keycloak'ın yönetici parolasının `.env`'den değişmediğini geçici kopyalarda gördüm, gereken komutları yazdım. Belgeleri bağımsız bir incelemeden geçirdim ve bulduğu yanlışları düzelttim. Gerçek bir sunucuda henüz denemedim, o #326'da.
 
 ## Sıradaki adım
 
@@ -550,7 +551,7 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 
 ### Şimdi yapabileceğim işler
 
-Yöneticiler sayfası (#305) bitti. Ondan ayırdığım üç küçük iş de bitti (#1078, #1079, #1080). Sistem sağlığı sayfası (#341) ve servislerin az yetkili ikinci veritabanı kullanıcısı (#369) da bitti. Sırada sunucu hazırlığı (#998) var. Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
+Yöneticiler sayfası (#305) bitti. Ondan ayırdığım üç küçük iş de bitti (#1078, #1079, #1080). Sistem sağlığı sayfası (#341) ve servislerin az yetkili ikinci veritabanı kullanıcısı (#369) da bitti. Sunucu hazırlığı da (#998) bitti. Sırada her servise ayrı RabbitMQ kullanıcısı (#1117) var. Hedefim şirket içi kullanıma tam teslim. Halka açık yayın bundan sonra gelecek, avukat ve POS cevaplarını bekleyen işleri rafa aldım. 7. adımın kalan işlerini 27 Aralık'ta sunucudan önce, sunucuda ve rafta diye üçe böldüm. Tam liste ve her işin durumu `docs/ROADMAP.md` dosyasındaki "Şu an buradayız" bölümünden başlıyor.
 
 Sunucudan önce yerelde yapacaklarım şu sırayla:
 
@@ -559,8 +560,8 @@ Sunucudan önce yerelde yapacaklarım şu sırayla:
 3. **Yöneticiler için iki adımlı giriş (#306).** Bitti. Panel internete açılmadan önce her yönetici telefonunu tanıtmış olacak ve en az iki yönetici olacak (#998).
 4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de bitti. Yerelde yazılabildikleri için öne almıştım. İşlem geçmişini yöneticiye göre süzmeyi (#1078) ve günlük sınırlarda aynı anda yapılan değişikliği (#1079) ayrı iş yaptım. Kullanıcı raporunu kimin indirdiği de artık kaydediliyor (#1080), yani gerçek bir ikinci yönetici ekleyebilirim.
 5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).** Bitti. Issue açık kalıyor, çünkü ana anahtarı kasaya taşıma kısmını sunucuda yapacağım.
-6. **Sunucu hazırlığı (#998).** Bu iş sürüyor. İlk yedi parçası bitti (#1109, #1110, #1111, #1112, #1113, #1114, #1115). Sırada son parça, yani kurulum ve devir belgeleri var (#1116). **Bu bitince sistem teslim edilebilir olacak.**
-7. **Her servise ayrı RabbitMQ kullanıcısı (#1117).** Sunucuyu kurmadan önce bitecek.
+6. **Sunucu hazırlığı (#998).** Bitti (#1109–#1116). Sistem artık sunucuya kurulabilir ve başkasına devredilebilir durumda.
+7. **Her servise ayrı RabbitMQ kullanıcısı (#1117).** Sıradaki iş bu. Sunucuyu kurmadan önce bitecek.
 8. **Abonelik ve ödeme tabloları (#359), planlar (#324) ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
 9. **Plan değişikliği (#362), gelir ekranı (#364) ve bildirim e-postaları (#365).** Bu ikisi teslimi bekletmiyor.
 
