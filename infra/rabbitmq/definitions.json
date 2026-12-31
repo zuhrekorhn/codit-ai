@@ -312,6 +312,8 @@
       "definition": {
         "dead-letter-exchange": "codit.events.dlx",
         "dead-letter-routing-key": "chat.events",
+        "dead-letter-strategy": "at-least-once",
+        "overflow": "reject-publish",
         "delivery-limit": 4,
         "delayed-retry-type": "failed",
         "delayed-retry-min": 15000,
@@ -327,6 +329,8 @@
       "definition": {
         "dead-letter-exchange": "codit.events.dlx",
         "dead-letter-routing-key": "billing.events",
+        "dead-letter-strategy": "at-least-once",
+        "overflow": "reject-publish",
         "delivery-limit": 4,
         "delayed-retry-type": "failed",
         "delayed-retry-min": 15000,
@@ -342,6 +346,8 @@
       "definition": {
         "dead-letter-exchange": "codit.events.dlx",
         "dead-letter-routing-key": "usage.events",
+        "dead-letter-strategy": "at-least-once",
+        "overflow": "reject-publish",
         "delivery-limit": 4,
         "delayed-retry-type": "failed",
         "delayed-retry-min": 15000,
@@ -357,6 +363,8 @@
       "definition": {
         "dead-letter-exchange": "codit.events.dlx",
         "dead-letter-routing-key": "media-jobs.events",
+        "dead-letter-strategy": "at-least-once",
+        "overflow": "reject-publish",
         "delivery-limit": 4,
         "delayed-retry-type": "failed",
         "delayed-retry-min": 15000,

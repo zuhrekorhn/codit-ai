@@ -21,6 +21,7 @@ from typing import Any
 import aio_pika
 import pytest
 from aio_pika.abc import AbstractChannel, AbstractIncomingMessage, AbstractQueue
+from aio_pika.exceptions import DeliveryError
 from codit_platform.consumer import Event, processed_events_table, run_consumer
 from codit_platform.db import NAMING_CONVENTION, create_engine
 from sqlalchemy import MetaData, func, select
@@ -79,7 +80,13 @@ def _retry_arguments() -> dict[str, Any]:
 
 
 @pytest.fixture
-async def broker(rabbitmq_url: str) -> AsyncIterator[Broker]:
+def extra_arguments() -> dict[str, Any]:
+    """Testin kuyruğa eklediği argümanlar."""
+    return {}
+
+
+@pytest.fixture
+async def broker(rabbitmq_url: str, extra_arguments: dict[str, Any]) -> AsyncIterator[Broker]:
     """Geçici bir quorum kuyruğu. 5. başarısız teslimden sonra olay dead kuyruğuna gider."""
     suffix = secrets.token_hex(4)
     connection = await aio_pika.connect_robust(rabbitmq_url)
@@ -96,6 +103,7 @@ async def broker(rabbitmq_url: str) -> AsyncIterator[Broker]:
                 "x-queue-type": "quorum",
                 "x-dead-letter-exchange": dlx.name,
                 "x-dead-letter-routing-key": "dead",
+                **extra_arguments,
             },
         )
         yield Broker(channel, queue, dead)
@@ -122,6 +130,20 @@ async def _get(queue: AbstractQueue, seconds: float = 10) -> AbstractIncomingMes
         return await asyncio.wait_for(arrived.get(), seconds)
     finally:
         await queue.cancel(tag)
+
+
+async def _publish_and_reject(broker: Broker, times: int) -> None:
+    """Her olayı gönderir ve reddedilmesini bekler, sonra sıradakini gönderir."""
+    rejected: asyncio.Queue[None] = asyncio.Queue()
+
+    async def reject(message: AbstractIncomingMessage) -> None:
+        await message.reject(requeue=False)
+        await rejected.put(None)
+
+    await broker.queue.consume(reject)
+    for _ in range(times):
+        await _publish(broker, _body())
+        await asyncio.wait_for(rejected.get(), 10)
 
 
 async def _count(engine: AsyncEngine) -> int:
@@ -283,6 +305,19 @@ async def test_bozuk_olay_beklemeden_dlqya_duser(
     assert dead.body == b"{bozuk"
     assert dead.headers["x-first-death-reason"] == "rejected"
     assert calls == 0
+
+
+@pytest.mark.parametrize("extra_arguments", [{"x-max-length": 1}])
+async def test_dlq_olayi_alamazsa_olay_kaybolmaz(broker: Broker) -> None:
+    # Ölü mektup kuyruğunun bağlantısını koparıyorum, taşınan olayın gidecek yeri kalmıyor.
+    # Tutulan olay kuyruğun sınırına sayılır ve bir süre sonra RabbitMQ yeni olayı geri çevirir.
+    # Olay taşırken kaybolsaydı kuyruk hep boş kalır, bütün olaylar kabul edilirdi.
+    # Bağlantı geri gelince olayın ulaştığını elle denedim, RabbitMQ 3 dakikada bir denediği
+    # için teste koymadım (contracts/events/README.md, "İşlenemeyen olaylar").
+    await broker.dead.unbind(f"test.dlx.{broker.queue.name.removeprefix('test.events.')}", "dead")
+
+    with pytest.raises(DeliveryError):
+        await _publish_and_reject(broker, times=10)
 
 
 async def test_kapanista_islenen_olay_bitirilir(

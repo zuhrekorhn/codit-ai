@@ -196,7 +196,12 @@ Bir servisin işleyemediği olay yalnızca o servisin ölü mektup kuyruğuna gi
 
 Düzelttiğim bir hatadan sonra oradaki olayı kuyruğa elle geri koyabilirim. Servisler işledikleri olayların kimliğini 90 gün saklar. Bu yüzden 90 günden eski bir olayı geri koymam, servis onu daha önce işlediğini artık bilemez.
 
-RabbitMQ olayı ölü mektup kuyruğuna taşırken bir garanti vermiyor. Taşıma anında ölü mektup kuyruğu çalışmıyorsa olay kaybolur. Yerel geliştirmede bunu kabul ediyorum, yayından önce yeniden bakacağım.
+RabbitMQ olayı ölü mektup kuyruğuna taşırken de kaybetmez (karar 2026-12-31, #1109). Olay, ölü mektup kuyruğu onu aldığını onaylayana kadar asıl kuyrukta kalır. Bunu policy'deki `dead-letter-strategy: at-least-once` ayarı sağlıyor. Yanındaki `overflow: reject-publish` olmazsa RabbitMQ hata vermeden eski davranışa döner ve olay taşınırken kaybolabilir.
+
+- Ölü mektup kuyruğu olayı alamıyorsa RabbitMQ yaklaşık 3 dakikada bir yeniden dener. Bunu 4.4.2'de denedim. Bağlantısı kopuk bir ölü mektup kuyruğunu geri bağlayınca olay 176 saniye sonra ulaştı. Aynı denemede eski ayar olayı kaybetti.
+- Taşınan olay ölü mektup kuyruğuna iki kez düşebilir. Asıl kuyruğa geri taşınınca servis ikincisini `event_id`'sinden tanır.
+- Kuyruklara uzunluk sınırı koymadım. Sınır dolsaydı RabbitMQ yeni olayları da geri çevirirdi.
+- Policy'yi `at-most-once`'a geri almak, o sırada taşınmayı bekleyen olayları siler. Geri almadan önce ölü mektup kuyruklarının çalıştığına bakmak gerekir.
 
 Bazı olaylar hiç işlenemez. Gövdesi JSON değilse, zarfı sözleşmeye uymuyorsa ya da servisin o olay türü için işleyicisi yoksa olayı tekrar denemenin anlamı yok. Servis böyle bir olayı kuyruğa geri koymaz, doğrudan ölü mektup kuyruğuna gönderir. İşleyici de bir olayın hiç işlenemeyeceğini bildirebilir. O olay da beklemeden ölü mektup kuyruğuna gider.
 

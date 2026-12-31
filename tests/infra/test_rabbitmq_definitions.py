@@ -30,6 +30,10 @@ def test_kuyrugun_tekrar_deneme_kurali_sozlesmedeki_gibi(queue: str) -> None:
     assert policy["definition"] == {
         "dead-letter-exchange": "codit.events.dlx",
         "dead-letter-routing-key": queue,
+        # Olay, ölü mektup kuyruğu onu aldığını onaylayana kadar asıl kuyrukta kalır. overflow
+        # olmazsa RabbitMQ bunu sessizce yok sayar ve taşırken olayı kaybedebilir.
+        "dead-letter-strategy": "at-least-once",
+        "overflow": "reject-publish",
         "delivery-limit": 4,
         # failed: yalnızca reject ile dönen olay bekler. Kapanışta nack ile bırakılan beklemez.
         "delayed-retry-type": "failed",
