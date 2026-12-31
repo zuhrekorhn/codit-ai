@@ -49,10 +49,27 @@ Boş bırakılan her ayar zorunludur. Biri eksikse compose adını söyler ve hi
 | Test kullanıcıları ve `codit-dev` istemcisi | Var | Yok |
 | İzleme (`otel-lgtm`) | `obs` profilinde | Yok. Canlının izlemesini ayrıca kuracağım |
 | Dosya deposu | SeaweedFS (`weed mini`) | Bu dosyalarda yok, adresi ve anahtarları ayardan gelir (ADR 0016). Hangi depo olacağını henüz seçmedim |
-| Açık portlar | Her parçanın portu bu bilgisayara açık | Yalnızca Traefik (8000) ve Keycloak (8080), ikisi de yalnızca sunucunun kendisine |
+| Site ve panel | `npm run dev` ile ayrıca açılır | Hazır imajla açılır |
+| Keycloak | Geliştirme modunda, `http` ile | Canlı modda, Traefik'in arkasında `https` ile |
+| Açık portlar | Her parçanın portu bu bilgisayara açık | Dışarıya yalnızca Traefik'in 80 ve 443 portları. Keycloak'ın 8080 portu yalnızca sunucunun kendisine |
 | Log'lar | Sınırı yok | Parça başına en fazla 50 MB |
 
-Site, panel, HTTPS ve Keycloak'ın canlı modu bu dosyada henüz yok, onları #1113'te ekleyeceğim. O iş bitmeden bu ayarla dışarıya açılmam.
+### Dış erişim ve HTTPS
+
+Dışarıya üç ad açılır: site, panel ve giriş sayfaları. Üçünü de Traefik karşılar ve kuralları `infra/traefik/prod/public.yml` dosyasında yazar. `http` ile gelen `https`'e yönlendirilir. Bu üçünün dışındaki her şey `404` alır:
+
+- Servislerin `/v1/` adresleri Traefik'in iç girişinde durur, onları yalnızca site ve panel çağırır.
+- Keycloak'ın yalnızca `codit` realm'indeki giriş adresleri ve sayfa dosyaları açık. Yönetim ekranı ve yöneticinin girdiği `master` realm'i kapalı. `scripts/keycloak_admin.py` sunucunun içinde, `127.0.0.1:8080`'den çalışır. Yönetim ekranı canlıda tarayıcıdan açılmaz, ayarları betikle değiştiriyorum.
+
+Sertifika `infra/traefik/certs/` klasörüne `tls.crt` ve `tls.key` adıyla konur, repoya girmez. Üç adı da kapsamalı ve `tls.crt` ara sertifikaları da içermeli. Sertifika yoksa ya da adı kapsamıyorsa Traefik bağlantıyı kurmaz. Sertifikayı yenileyince Traefik'i yeniden başlatmak gerekir (`docker compose restart traefik`). Gerçek sertifikayı #326'da alacağım.
+
+Site ve panel Keycloak'ı konteynerin içinden de dış adresiyle çağırır, çünkü token'ı veren adresin aynı olması gerekiyor. O ad Docker'ın içinde doğrudan Traefik'e gider. Denerken kendi ürettiğin bir sertifikayı kullanırsan onu imzalayan sertifikayı iki konteynere bağla ve yolunu `NODE_EXTRA_CA_CERTS` ayarına yaz, yoksa giriş çalışmaz.
+
+Ziyaretçinin IP'si `X-Forwarded-For` başlığıyla taşınır. Dış giriş ziyaretçinin kendi yazdığı başlığı siler ve bağlandığı adresi yazar. İç giriş bu başlığı yalnızca siteden ve panelden, Keycloak da yalnızca Traefik'ten kabul eder. Üçünün adresi bu yüzden `172.30.0.0/24` ağında sabit. Bu ağ sunucunun başka bir ağıyla çakışırsa adresler `compose.prod.yaml`'da ve `infra/traefik/prod/traefik.yml`'da birlikte değişir. Traefik'in önüne Cloudflare gibi bir sunucu konursa dış girişte de onun adresleri güvenilir yazılmalı, yoksa bütün ziyaretçiler tek IP'den görünür.
+
+Portlar yalnızca IPv4'te açık. Alan adına IPv6 (AAAA) kaydı eklenmez. Docker, IPv6 ile gelen ziyaretçinin adresini kendi adresiyle değiştirebiliyor.
+
+`public.yml` bozulursa Traefik onu okumaz ama sağlık kontrolü yeşil kalır. Site açılmıyorsa önce `docker compose logs traefik` çıktısına bak.
 
 Yeni bir ayar ya da parça eklenince `tests/infra/test_compose_prod.py` kırmızı olur. Birleşmiş sonuçta yalnızca izin verilen parçaların ve portların olduğuna, örnek dosyada bütün ayarların yazdığına bakar.
 
@@ -229,13 +246,12 @@ Sohbet cevapları parça parça akarak gelecek (SSE) ve dakikalarca sürebilecek
 
 ### Hız sınırı
 
-IP adresi başına saniyede ortalama 50 istek, kısa süreli 100 isteğe kadar izin var. İstekler arayüzün sunucusundan geldiği için ziyaretçinin IP'sini o sunucu `X-Forwarded-For` başlığıyla iletir (`packages/bff/src/visitor-ip.ts`). Traefik bu başlığı yalnızca güvendiği adreslerden kabul eder. IP bilinmiyorsa bütün istekler tek bir sınırı paylaşır, yerelde durum budur. Aşılınca Traefik `429` döner. Bu sınır yalnızca bot ve aşırı istek dalgaları için. Bir ofisteki herkes tek IP'den görünebildiği için cömert tuttum. Kullanıcı başına asıl sınırı servisler koyar. `chat`'teki sınır `services/chat/README.md` dosyasının "Hız sınırı" bölümünde.
+IP adresi başına saniyede ortalama 50 istek, kısa süreli 100 isteğe kadar izin var. İstekler arayüzün sunucusundan geldiği için ziyaretçinin IP'sini o sunucu `X-Forwarded-For` başlığıyla iletir (`packages/bff/src/visitor-ip.ts`). Traefik bu başlığı yalnızca güvendiği adreslerden kabul eder. Canlıda bunlar yalnızca site ile panelin adresleri. IP bilinmiyorsa bütün istekler tek bir sınırı paylaşır, yerelde durum budur. Aşılınca Traefik `429` döner. Bu sınır yalnızca bot ve aşırı istek dalgaları için. Bir ofisteki herkes tek IP'den görünebildiği için cömert tuttum. Kullanıcı başına asıl sınırı servisler koyar. `chat`'teki sınır `services/chat/README.md` dosyasının "Hız sınırı" bölümünde.
 
 ### Bilerek yapmadıklarım
 
 - Traefik'e Docker'ın yönetim bağlantısını (`docker.sock`) vermedim. Traefik servisleri bu bağlantıdan kendisi bulabilirdi. Ama bağlantıyı ele geçiren biri bilgisayarda her şeyi yapabilir. Tabloyu dosyada tutuyorum.
 - İstek kaydı (access log) kapalı. Her satırda istemcinin IP adresi olurdu, IP adresi de kişisel veri.
-- HTTPS ve Keycloak'ın Traefik arkasına alınması staging'le gelecek.
 
 ## İzleme (otel-lgtm)
 

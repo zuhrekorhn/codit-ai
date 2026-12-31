@@ -39,11 +39,63 @@ services:
   rabbitmq-setup:
     logging: *logging
 
-  # Yönetim ekranının portu (8081) açılmaz.
+  # Dışarıya açılan tek parça. Neleri açtığı infra/traefik/prod/public.yml'da yazıyor.
   traefik:
+    environment:
+      WEB_URL: ${WEB_URL:?.env dosyasında WEB_URL yok}
+      ADMIN_URL: ${ADMIN_URL:?.env dosyasında ADMIN_URL yok}
+      KEYCLOAK_HOST: ${KEYCLOAK_HOST:?.env dosyasında KEYCLOAK_HOST yok}
+    # Yalnızca IPv4. Docker, IPv6'dan gelen ziyaretçinin adresini kendi adresiyle değiştirirdi.
     ports: !override
-      - "127.0.0.1:8000:80"
+      - "0.0.0.0:80:8000"
+      - "0.0.0.0:443:443"
+    volumes: !override
+      - ./infra/traefik/prod/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./infra/traefik/dynamic/routes.yml:/etc/traefik/dynamic/routes.yml:ro
+      - ./infra/traefik/prod/public.yml:/etc/traefik/dynamic/public.yml:ro
+      # Sertifika (tls.crt) ve anahtarı (tls.key). Repoya girmez.
+      - ./infra/traefik/certs:/etc/traefik/certs:ro
+    networks:
+      default:
+        ipv4_address: 172.30.0.10
+        # Site ve panel Keycloak'ı dış adresiyle çağırır. O ad Docker'ın içinde Traefik'e gider.
+        aliases: ["${KEYCLOAK_HOST:?.env dosyasında KEYCLOAK_HOST yok}"]
     logging: *logging
+
+  web:
+    image: ghcr.io/zuhrekorhn/codit-ai/web:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    profiles: [apps]
+    environment:
+      WEB_URL: ${WEB_URL:?.env dosyasında WEB_URL yok}
+      WEB_SESSION_SECRET: ${WEB_SESSION_SECRET:?.env dosyasında WEB_SESSION_SECRET yok}
+      KEYCLOAK_WEB_CLIENT_SECRET: ${KEYCLOAK_WEB_CLIENT_SECRET:?.env dosyasında KEYCLOAK_WEB_CLIENT_SECRET yok}
+      KEYCLOAK_ISSUER: https://${KEYCLOAK_HOST:?.env dosyasında KEYCLOAK_HOST yok}/realms/codit
+      GATEWAY_URL: http://traefik
+      TURNSTILE_SITE_KEY: ${TURNSTILE_SITE_KEY:?.env dosyasında TURNSTILE_SITE_KEY yok}
+      # Ziyaretçinin IP'sini bu başlığa Traefik yazar.
+      CLIENT_IP_HEADER: x-forwarded-for
+    networks:
+      default:
+        ipv4_address: 172.30.0.11
+    logging: *logging
+    restart: unless-stopped
+
+  admin:
+    image: ghcr.io/zuhrekorhn/codit-ai/admin:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
+    profiles: [apps]
+    environment:
+      ADMIN_URL: ${ADMIN_URL:?.env dosyasında ADMIN_URL yok}
+      ADMIN_SESSION_SECRET: ${ADMIN_SESSION_SECRET:?.env dosyasında ADMIN_SESSION_SECRET yok}
+      KEYCLOAK_PANEL_CLIENT_SECRET: ${KEYCLOAK_PANEL_CLIENT_SECRET:?.env dosyasında KEYCLOAK_PANEL_CLIENT_SECRET yok}
+      KEYCLOAK_ISSUER: https://${KEYCLOAK_HOST:?.env dosyasında KEYCLOAK_HOST yok}/realms/codit
+      GATEWAY_URL: http://traefik
+      # Ziyaretçinin IP'sini bu başlığa Traefik yazar.
+      CLIENT_IP_HEADER: x-forwarded-for
+    networks:
+      default:
+        ipv4_address: 172.30.0.12
+    logging: *logging
+    restart: unless-stopped
 
   account-migrate:
     image: ghcr.io/zuhrekorhn/codit-ai/account:${IMAGE_TAG:?.env dosyasında IMAGE_TAG yok}
@@ -55,7 +107,7 @@ services:
     build: !reset null
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
-      KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}/realms/codit
+      KEYCLOAK_ISSUER: https://${KEYCLOAK_HOST:?.env dosyasında KEYCLOAK_HOST yok}/realms/codit
     logging: *logging
 
   account-worker:
@@ -81,7 +133,7 @@ services:
         condition: service_completed_successfully
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
-      KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}/realms/codit
+      KEYCLOAK_ISSUER: https://${KEYCLOAK_HOST:?.env dosyasında KEYCLOAK_HOST yok}/realms/codit
     logging: *logging
 
   model-worker:
@@ -104,7 +156,7 @@ services:
     build: !reset null
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
-      KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}/realms/codit
+      KEYCLOAK_ISSUER: https://${KEYCLOAK_HOST:?.env dosyasında KEYCLOAK_HOST yok}/realms/codit
     logging: *logging
 
   usage-worker:
@@ -124,7 +176,7 @@ services:
     build: !reset null
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
-      KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}/realms/codit
+      KEYCLOAK_ISSUER: https://${KEYCLOAK_HOST:?.env dosyasında KEYCLOAK_HOST yok}/realms/codit
     logging: *logging
 
   billing-worker:
@@ -149,7 +201,7 @@ services:
         condition: service_completed_successfully
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
-      KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}/realms/codit
+      KEYCLOAK_ISSUER: https://${KEYCLOAK_HOST:?.env dosyasında KEYCLOAK_HOST yok}/realms/codit
       MEDIA_JOBS_STORAGE_ENDPOINT: ${MEDIA_JOBS_STORAGE_ENDPOINT:?.env dosyasında MEDIA_JOBS_STORAGE_ENDPOINT yok}
       MEDIA_JOBS_STORAGE_BUCKET: ${MEDIA_JOBS_STORAGE_BUCKET:?.env dosyasında MEDIA_JOBS_STORAGE_BUCKET yok}
       MEDIA_JOBS_STORAGE_REGION: ${MEDIA_JOBS_STORAGE_REGION:?.env dosyasında MEDIA_JOBS_STORAGE_REGION yok}
@@ -186,7 +238,7 @@ services:
     build: !reset null
     environment:
       OTEL_EXPORTER_OTLP_ENDPOINT: !reset null
-      KEYCLOAK_ISSUER: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}/realms/codit
+      KEYCLOAK_ISSUER: https://${KEYCLOAK_HOST:?.env dosyasında KEYCLOAK_HOST yok}/realms/codit
     logging: *logging
 
   chat-worker:
@@ -197,8 +249,15 @@ services:
     logging: *logging
 
   keycloak:
+    # Canlı mod. Şifresiz HTTP yalnızca Docker'ın içinde kalır, HTTPS'i Traefik karşılar.
+    command: !override ["start", "--import-realm"]
     environment:
-      KC_HOSTNAME: ${KEYCLOAK_PUBLIC_URL:?.env dosyasında KEYCLOAK_PUBLIC_URL yok}
+      KC_HTTP_ENABLED: "true"
+      KC_PROXY_HEADERS: xforwarded
+      KC_PROXY_TRUSTED_ADDRESSES: 172.30.0.10
+      # Tek kopya çalışıyor, başka kopya aramasın.
+      KC_CACHE: local
+      KC_HOSTNAME: https://${KEYCLOAK_HOST:?.env dosyasında KEYCLOAK_HOST yok}
       KEYCLOAK_TEST_USER_PASSWORD: !reset null
       KEYCLOAK_DEV_CLIENT_ENABLED: "false"
       KEYCLOAK_SMTP_HOST: ${KEYCLOAK_SMTP_HOST:?.env dosyasında KEYCLOAK_SMTP_HOST yok}
@@ -225,6 +284,13 @@ services:
     logging: *logging
 
 networks:
+  # Traefik, site ve panelin adresi sabit, çünkü X-Forwarded-For'u kimin yazabileceği adresle
+  # belirleniyor. Diğer parçalar adresini ip_range'den alır ve bu üçüyle çakışmaz.
+  default:
+    ipam:
+      config:
+        - subnet: 172.30.0.0/24
+          ip_range: 172.30.0.128/25
   storage: !reset null
 
 volumes:

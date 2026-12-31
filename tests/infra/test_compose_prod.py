@@ -16,11 +16,13 @@ import pytest
 import yaml
 
 ROOT = Path(__file__).resolve().parents[2]
+PUBLIC = ROOT / "infra" / "traefik" / "prod"
 EXAMPLE = ROOT / ".env.production.example"
 FILES = ("compose.yaml", "compose.prod.yaml")
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 
 OURS = ("account", "billing", "chat", "media-jobs", "model", "usage")
+UIS = ("web", "admin")
 # Canlıda açılan her şey. Yeni bir parça buraya bilerek eklenir.
 ALLOWED_SERVICES = {
     "postgres",
@@ -31,12 +33,18 @@ ALLOWED_SERVICES = {
     "keycloak",
     "litellm",
     "litellm-keys",
+    *UIS,
     *OURS,
     *(f"{name}-migrate" for name in OURS),
     *(f"{name}-worker" for name in OURS),
 }
-# Makineye açılan portlar. Hepsi yalnızca sunucunun kendisinden ulaşılabilir.
-ALLOWED_PORTS = {("keycloak", "127.0.0.1", "8080"), ("traefik", "127.0.0.1", "8000")}
+# Makineye açılan portlar. Dışarıya yalnızca Traefik'in iki girişi açık. Keycloak'a doğrudan
+# yalnızca sunucunun kendisinden ulaşılır (scripts/keycloak_admin.py).
+ALLOWED_PORTS = {
+    ("keycloak", "127.0.0.1", "8080", 8080),
+    ("traefik", "0.0.0.0", "80", 8000),  # noqa: S104 (dinlenen adres değil)
+    ("traefik", "0.0.0.0", "443", 443),  # noqa: S104 (dinlenen adres değil)
+}
 # Yalnızca yerelde anlamı olan değerler.
 LOCAL_VALUES = ("mailpit", "otel-lgtm", "fake-provider", "codit.test")
 
@@ -87,7 +95,7 @@ def test_yalnizca_izin_verilen_parcalar_acilir(services: dict[str, Any]) -> None
 
 def test_yalnizca_izin_verilen_portlar_acilir(services: dict[str, Any]) -> None:
     ports = {
-        (name, port.get("host_ip"), port["published"])
+        (name, port.get("host_ip"), port["published"], port["target"])
         for name, service in services.items()
         for port in service.get("ports", [])
     }
@@ -101,6 +109,49 @@ def test_servisler_secilen_surumun_hazir_imajiyla_acilir(
 ) -> None:
     for part in (name, f"{name}-migrate", f"{name}-worker"):
         assert services[part]["image"] == f"ghcr.io/zuhrekorhn/codit-ai/{name}:{COMMIT}"
+
+
+@pytest.mark.parametrize("name", UIS)
+def test_site_ve_panel_de_ayni_surumle_acilir(services: dict[str, Any], name: str) -> None:
+    assert services[name]["image"] == f"ghcr.io/zuhrekorhn/codit-ai/{name}:{COMMIT}"
+
+
+@pytest.mark.parametrize("name", UIS)
+def test_arayuz_butun_ayarlarini_alir(services: dict[str, Any], name: str) -> None:
+    """Eksik ayar yalnızca ilk istekte hata verir, konteyner sağlıklı görünmeye devam eder."""
+    code = (ROOT / "packages/bff/src/config.ts").read_text(encoding="utf-8")
+    code += (ROOT / "apps" / name / "lib/bff.ts").read_text(encoding="utf-8")
+    needed = set(re.findall(r'(?:required\(|appUrl: |sessionSecret: |clientSecret: )"(\w+)"', code))
+
+    assert len(needed) == 5
+    assert needed <= set(services[name]["environment"])
+
+
+def test_ziyaretcinin_adresi_yalnizca_arayuzden_kabul_edilir(services: dict[str, Any]) -> None:
+    """Traefik ve Keycloak, X-Forwarded-For'u yalnızca bu sabit adreslerden kabul eder."""
+    fixed = {
+        name: service["networks"]["default"]["ipv4_address"]
+        for name, service in services.items()
+        if "ipv4_address" in ((service.get("networks") or {}).get("default") or {})
+    }
+    traefik = yaml.safe_load((PUBLIC / "traefik.yml").read_text(encoding="utf-8"))
+    entries = traefik["entryPoints"]
+
+    assert set(fixed) == {"traefik", *UIS}
+    assert entries["web"]["forwardedHeaders"]["trustedIPs"] == [fixed[name] for name in UIS]
+    # Dış girişte önümüzde sunucu yok. Ziyaretçinin yazdığı başlık silinir.
+    assert not any("forwardedHeaders" in entries[name] for name in ("public-http", "public"))
+    assert services["keycloak"]["environment"]["KC_PROXY_TRUSTED_ADDRESSES"] == fixed["traefik"]
+    assert {services[name]["environment"]["CLIENT_IP_HEADER"] for name in UIS} == {
+        "x-forwarded-for"
+    }
+
+
+def test_keycloak_canli_modda_calisir(services: dict[str, Any]) -> None:
+    keycloak = services["keycloak"]
+
+    assert keycloak["command"] == ["start", "--import-realm"]
+    assert keycloak["environment"]["KC_HOSTNAME"].startswith("https://")
 
 
 def test_sunucuda_imaj_derlenmez(services: dict[str, Any]) -> None:

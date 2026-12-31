@@ -1,0 +1,66 @@
+# Canlıda dışarıya açılan adresler: site, panel ve giriş sayfaları. Başka hiçbir yol dışarıdan
+# açılmaz, tests/infra/test_traefik_public.py bunu denetler.
+#
+# Çift süslü parantezin içini Traefik dosyayı okurken doldurur. Değerler compose.prod.yaml'dan gelir.
+
+http:
+  routers:
+    site:
+      entryPoints: [public]
+      rule: >-
+        Host(`{{ (urlParse (env "WEB_URL")).hostname }}`)
+      service: site
+      middlewares: [https-only]
+      tls: {}
+
+    panel:
+      entryPoints: [public]
+      rule: >-
+        Host(`{{ (urlParse (env "ADMIN_URL")).hostname }}`)
+      service: panel
+      middlewares: [https-only]
+      tls: {}
+
+    # Keycloak'ın yalnızca giriş, üyelik ve parola sayfaları. Yönetim ekranı (/admin/), yöneticinin
+    # girdiği master realm'i ve ölçümler 404 alır.
+    login:
+      entryPoints: [public]
+      rule: >-
+        Host(`{{ env "KEYCLOAK_HOST" }}`) && (
+        PathPrefix(`/realms/codit/protocol/openid-connect/`) ||
+        PathPrefix(`/realms/codit/login-actions/`) ||
+        PathPrefix(`/realms/codit/.well-known/`) ||
+        PathPrefix(`/resources/`))
+      service: keycloak
+      middlewares: [https-only]
+      tls: {}
+
+  middlewares:
+    # Tarayıcı bir yıl boyunca bu adrese yalnızca HTTPS ile gider, http:// yazılsa bile.
+    https-only:
+      headers:
+        stsSeconds: 31536000
+
+  services:
+    site:
+      loadBalancer:
+        servers:
+          - url: http://web:3000
+    panel:
+      loadBalancer:
+        servers:
+          - url: http://admin:3002
+    keycloak:
+      loadBalancer:
+        servers:
+          - url: http://keycloak:8080
+
+tls:
+  certificates:
+    - certFile: /etc/traefik/certs/tls.crt
+      keyFile: /etc/traefik/certs/tls.key
+  options:
+    default:
+      minVersion: VersionTLS12
+      # Sertifikada olmayan bir adla gelen bağlantı kurulmaz.
+      sniStrict: true
