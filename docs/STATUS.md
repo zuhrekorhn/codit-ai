@@ -1,6 +1,6 @@
 # STATUS
 
-Güncelleme: 2026-12-30
+Güncelleme: 2026-12-31
 Durum: Yol haritasındaki çalışma sırasının ilk beş adımı bitti. 6. adımda yalnızca dışarıdan bir şey bekleyen üç iş kaldı (#334, #349, #903). #754'ün kodu bitti, gerçek anahtarla denemesi kaldı. #239 da bitti. 7. adıma başladım, ayrıntısı [Sıradaki adım](#sıradaki-adım) bölümünde.
 Sprint 4 (28 Aralık – 3 Ocak)
 Pano: https://github.com/users/zuhrekorhn/projects/2
@@ -534,6 +534,8 @@ Pano: https://github.com/users/zuhrekorhn/projects/2
 - Servisleri, worker'ları ve `model-seed` adımını bu kullanıcılara geçirdim (#1105, PR #1108). Tabloların sahibi olan kullanıcıyı artık yalnızca `migrate` adımları kullanıyor. Yerel veritabanımı taşıdım, satır sayıları aynı kaldı. Bir metin sohbetini ve bir gerçek görseli baştan sona denedim. Ele geçirilen bir servis denetim kaydına sahte satır ekleyebilir, ama var olan kaydı bozamaz. #369'un yalnızca kasa kısmı kaldı, onu 8. adımda yapacağım.
 - media-jobs'un Windows'ta ara sıra kırılan bekleme testini düzelttim (PR #1107). Windows'un saati 15,6 milisaniyelik adımlarla ilerlediği için 50 milisaniyelik bekleme bazen 47 ölçülüyordu. Test artık süreyi ölçmüyor, istenen beklemenin tam değerini ve hatadan önce geldiğini denetliyor.
 - Bekleyen üç Dependabot PR'ını inceledim. İkonları ve sözleşme aracını yükselten #1024'ü birleştirdim. Dependabot kilit dosyasına `^1.96.0` yazmıştı, onu tam sürüme çevirdim. `minimatch`'i yükselten #1085, 29 Aralık'ta çıkan bir sürümü getiriyor. Üç gün bekleme kuralım için onu 1 Ocak akşamından sonra birleştireceğim. Docker imajlarını yükselten #1023 bekliyor. CI'ı kırmızı, çünkü LiteLLM'in yeni sürümünü önce beş denetim betiğiyle denemem gerekiyor.
+- Sunucu hazırlığının (#998) planını çıkardım ve iki uzmana incelettim. İşi sekiz PR'a böldüm (#1109–#1116). İnceleme iki şeyi ortaya çıkardı: e-posta gitmeden ilk yönetici açılamıyor, yedekten dönünce de aradaki olaylar kaybolabiliyor. İkisini de plana kattım.
+- İşlenemeyen olay artık ölü mektup kuyruğuna taşınırken kaybolmuyor (#1109, PR #1118). RabbitMQ olayı, ölü mektup kuyruğu onu aldığını onaylayana kadar asıl kuyrukta tutuyor. Eski ve yeni ayarı gerçek RabbitMQ'da yan yana denedim. Eski ayar olayı kaybetti, yeni ayarda olay 176 saniye sonra yerine ulaştı.
 
 ## Sıradaki adım
 
@@ -550,11 +552,12 @@ Sunucudan önce yerelde yapacaklarım şu sırayla:
 3. **Yöneticiler için iki adımlı giriş (#306).** Bitti. Panel internete açılmadan önce her yönetici telefonunu tanıtmış olacak ve en az iki yönetici olacak (#998).
 4. **Yöneticiler sayfası (#305) ve Sistem sağlığı sayfası (#341).** İkisi de bitti. Yerelde yazılabildikleri için öne almıştım. İşlem geçmişini yöneticiye göre süzmeyi (#1078) ve günlük sınırlarda aynı anda yapılan değişikliği (#1079) ayrı iş yaptım. Kullanıcı raporunu kimin indirdiği de artık kaydediliyor (#1080), yani gerçek bir ikinci yönetici ekleyebilirim.
 5. **Servisler için daha az yetkili ikinci veritabanı kullanıcısı (#369).** Bitti. Issue açık kalıyor, çünkü ana anahtarı kasaya taşıma kısmını sunucuda yapacağım.
-6. **Sunucu hazırlığı (#998).** Sıradaki iş bu. Canlı ayarlar, yedekleme betiği, kurulum ve devir belgesi. **Bu bitince sistem teslim edilebilir olacak.**
-7. **Abonelik ve ödeme tabloları (#359), planlar (#324) ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
-8. **Plan değişikliği (#362), gelir ekranı (#364) ve bildirim e-postaları (#365).** Bu ikisi teslimi bekletmiyor.
+6. **Sunucu hazırlığı (#998).** Bu iş sürüyor. İlk parçası bitti (#1109). Sırada Keycloak ayarlarının dışarıdan verilmesi var (#1110). Sonra ayarları çalışan Keycloak'a uygulayan komut (#1111), servislerin canlı ayarları (#1112), dış erişim ve HTTPS (#1113), veritabanı yedeği (#1114), dosya yedeği ve tam deneme (#1115), son olarak belgeler (#1116) gelecek. **Bu bitince sistem teslim edilebilir olacak.**
+7. **Her servise ayrı RabbitMQ kullanıcısı (#1117).** Sunucuyu kurmadan önce bitecek.
+8. **Abonelik ve ödeme tabloları (#359), planlar (#324) ve ödeme ekranları (#361).** Sahte bir ödeme sayfasıyla deneyeceğim.
+9. **Plan değişikliği (#362), gelir ekranı (#364) ve bildirim e-postaları (#365).** Bu ikisi teslimi bekletmiyor.
 
-Sunucu gelince yapacaklarım: kurulum ve HTTPS (#326), ana anahtarın kasaya taşınması (#369), yedekleme (#327), izleme (#328), alarmlar (#342), gerçek e-posta sağlayıcısı (#329) ve son güvenlik taramasıyla yük testi (#370). Tam teslim burada tamamlanıyor.
+Sunucu gelince yapacaklarım: gerçek e-posta sağlayıcısı (#329), kurulum ve HTTPS (#326), ana anahtarın kasaya taşınması (#369), yedekleme (#327), izleme (#328), alarmlar (#342) ve son güvenlik taramasıyla yük testi (#370). Tam teslim burada tamamlanıyor.
 
 ### Dışarıdan bir şey bekleyen işler
 
@@ -595,6 +598,9 @@ Bu konuların ürüne girmesi gerekiyor, ama nasıl yapacağıma ya da hangi ser
 Bu konular da başta belirsizdi, artık hangi servisin ne yapacağı belli.
 
 - **Aynı anda süren cevap ve günlük pay (29 Aralık, #966).** Bir üye aynı anda en fazla 3 cevap alabilecek. Bir üyenin günlük genel sınırdan alabileceği pay şimdilik %100. İlk satıştan önce bunu panelden %25'e indireceğim. İkisi de panelden değişiyor.
+- **Gerçek e-posta (31 Aralık, #329).** Sağlayıcıyı sunucu kurulumunun başında bağlayacağım. E-posta gitmeden kimse üye olamıyor, ilk yönetici de panele giremiyor.
+- **Keycloak yönetici kaydı (31 Aralık, #998).** Kayıt ayrıntısıyla tutulacak ve 20 gün sonra silinecek. İçine e-posta girdiği için silinen hesabın 25 günlük süresinden önce silinmesi gerekiyor. Bedeli, yetki izinin de 20 gün sonra gitmesi.
+- **RabbitMQ kullanıcıları (31 Aralık, #1117).** Her servise ayrı kullanıcı açacağım. Bunu #998'den hemen sonra, sunucuyu kurmadan önce yapacağım.
 - **Telefonunu kaybeden yönetici (29 Aralık, #306).** Sunucuda bir komut telefonunu ve parolasını siler, yönetici e-postasından yeni parola koyup yeni telefonunu tanıtır. Kurtarma kodu vermiyorum. #305 gelince bunu başka bir yönetici panelden de yapabilecek.
 - **Misafir ve yükleme sınırları (29 Aralık, #997).** Misafirin mesajı en fazla 4.000 karakter, bir üyenin yüklemesi saatte en fazla 60 görsel olarak kaldı. Dakikadaki cevap sayısını bu işe katmadım, kodda kalıyor.
 - **Görsel eşikleri (28 Aralık, #368).** Yüklenen görselin eşiklerini şimdilik ölçmeyeceğim. Cinsellik ve kendine zarar vermede metinden kopyaladığım, şiddette elle seçtiğim değerler (0,70) kalacak. Halka açılmadan önce ölçüp ölçmeyeceğime yeniden bakacağım.

@@ -76,7 +76,7 @@ Bir adımın işlerinin tam listesi ve durumu aşağıda, [şu an buradayız](#�
 
 ### 7. adım: sunucudan önce
 
-Sunucu gelmeden yerelde bitirebileceğim işler. **9 işten 5'i bitti, 1'i sürüyor, 3'ü bekliyor.** Yedinci iş bitince sistem teslim edilebilir olacak. Sekizinci ve dokuzuncu işler satışla ilgili, teslimi bekletmiyorlar.
+Sunucu gelmeden yerelde bitirebileceğim işler. **10 işten 5'i bitti, 2'si sürüyor, 3'ü bekliyor.** Yedinci iş bitince sistem teslim edilebilir olacak. Sekizinci işi sunucuyu kurmadan önce yapacağım. Son iki iş satışla ilgili, teslimi bekletmiyorlar.
 
 | Sıra | İş | Durum |
 |---|---|---|
@@ -86,9 +86,10 @@ Sunucu gelmeden yerelde bitirebileceğim işler. **9 işten 5'i bitti, 1'i sür�
 | 4 | #306 Yöneticiler için iki adımlı giriş | ✅ Bitti. Yöneticiler ilk girişlerinde telefonlarını tanıtacak |
 | 5 | #305 Yöneticiler sayfası ve #341 Sistem sağlığı sayfası | ✅ Bitti. #1078, #1079 ve #1080 de bu işin içindeydi |
 | 6 | #369 Servisler için daha az yetkili ikinci veritabanı kullanıcısı | ✅ Bitti (#1104, #1105). Issue'nun kasa kısmı 8. adımda |
-| 7 | #998 Sunucu hazırlığı: canlı ayarlar, yedekleme ve devir belgesi | ⬜ Sıradaki iş. **Bu bitince teslim edilebilir** |
-| 8 | #359 ödeme tabloları, #324 planlar ve #361 ödeme ekranları | ⬜ Bekliyor. Sahte ödeme sayfasıyla deneyeceğim. İlk satıştan önce bir üyenin günlük payını %25'e indireceğim (#966) |
-| 9 | #362 plan değişikliği, #364 gelir ekranı ve #365 bildirim e-postaları | ⬜ Bekliyor. #362'nin iade kısmı ile #364'ün mutabakat ve #365'in kampanya kısmı rafta |
+| 7 | #998 Sunucu hazırlığı: canlı ayarlar, yedekleme ve devir belgesi | 🔄 Sürüyor. 8 PR'a böldüm (#1109–#1116), #1109 bitti. **Bu bitince teslim edilebilir** |
+| 8 | #1117 Her servise ayrı RabbitMQ kullanıcısı | ⬜ Bekliyor. Sunucuyu kurmadan önce bitecek (karar 31 Aralık) |
+| 9 | #359 ödeme tabloları, #324 planlar ve #361 ödeme ekranları | ⬜ Bekliyor. Sahte ödeme sayfasıyla deneyeceğim. İlk satıştan önce bir üyenin günlük payını %25'e indireceğim (#966) |
+| 10 | #362 plan değişikliği, #364 gelir ekranı ve #365 bildirim e-postaları | ⬜ Bekliyor. #362'nin iade kısmı ile #364'ün mutabakat ve #365'in kampanya kısmı rafta |
 
 ### 8. adım: sunucuda
 
@@ -96,12 +97,12 @@ Sunucu ve alan adı gelince yapacaklarım. Erişim yalnızca şirkete açık kal
 
 | Sıra | İş | Durum |
 |---|---|---|
-| 1 | #326 Deneme sunucusu ve HTTPS | ⬜ Bekliyor |
-| 2 | #369 Ana anahtarı kasaya taşıma | ⬜ Bekliyor. Yedeklemeden önce geliyor, geri yüklemeyi son anahtar düzeniyle denemem gerekiyor |
-| 3 | #327 Yedekleme ve geri yükleme denemesi | ⬜ Bekliyor |
-| 4 | #328 Sunucuda izleme ve kayıt süreleri | ⬜ Bekliyor |
-| 5 | #342 Bildirimler ve alarmlar | ⬜ Bekliyor |
-| 6 | #329 Gerçek e-posta sağlayıcısı | ⬜ Bekliyor. Kullanıcı adı, parola ve şifreli bağlantı gerekiyor |
+| 1 | #329 Gerçek e-posta sağlayıcısı | ⬜ Bekliyor. Kurulumla birlikte bağlanacak (karar 31 Aralık), çünkü e-posta gitmeden kimse üye olamıyor ve ilk yönetici panele giremiyor. Kullanıcı adı, parola ve şifreli bağlantı gerekiyor |
+| 2 | #326 Deneme sunucusu ve HTTPS | ⬜ Bekliyor. Önce canlıdaki dosya deposunu seçmem gerekiyor (ADR 0016) |
+| 3 | #369 Ana anahtarı kasaya taşıma | ⬜ Bekliyor. Yedeklemeden önce geliyor, geri yüklemeyi son anahtar düzeniyle denemem gerekiyor |
+| 4 | #327 Yedekleme ve geri yükleme denemesi | ⬜ Bekliyor |
+| 5 | #328 Sunucuda izleme ve kayıt süreleri | ⬜ Bekliyor |
+| 6 | #342 Bildirimler ve alarmlar | ⬜ Bekliyor |
 | 7 | #370 Güvenlik taraması ve son yük testi | ⬜ Bekliyor |
 
 ### Rafta: halka açılmadan önce konuşulacaklar
