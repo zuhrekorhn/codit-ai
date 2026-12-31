@@ -1,25 +1,35 @@
-"""RabbitMQ düzeninde her olay kuyruğunun aynı tekrar deneme kurallarını taşıdığını dener.
+"""RabbitMQ düzenindeki kuyruk kurallarını ve servis kullanıcılarının izinlerini dener.
 
 Kurallar contracts/events/README.md, "İşlenemeyen olaylar" bölümünde yazılı. Bir kuyruğun
 policy'si eksik kalırsa hatalı olay beklemeden tekrar denenir ya da hiç ölü mektup
 kuyruğuna düşmez. RabbitMQ bunu hata saymaz, bu yüzden ancak böyle bir test yakalar.
+
+İzinlerin beklenen hali olay şemalarından ve worker'ların kodundan gelir. Şemada olayı kimin
+yayınladığı yazıyor (producer), worker'da da hangi kuyruğu dinlediği. İzinlerin gerçek
+RabbitMQ'da işlediğini test_rabbitmq_users.py dener.
 """
 
-import json
 import re
-from pathlib import Path
-from typing import Any
 
 import pytest
-from account_service.worker import ALIVE_QUEUE as ACCOUNT_ALIVE
-from model_service.worker import ALIVE_QUEUE as MODEL_ALIVE
-
-ROOT = Path(__file__).resolve().parents[2]
-DEFINITIONS: dict[str, Any] = json.loads(
-    (ROOT / "infra" / "rabbitmq" / "definitions.json").read_text(encoding="utf-8")
+from rabbitmq_layout import (
+    ACCOUNT_ALIVE,
+    DEFINITIONS,
+    EVENT_QUEUES,
+    EXCHANGES,
+    MODEL_ALIVE,
+    PRODUCERS,
+    QUEUES,
+    SERVICE_QUEUES,
 )
-QUEUES = [q["name"] for q in DEFINITIONS["queues"]]
-EVENT_QUEUES = [name for name in QUEUES if not name.endswith((".dlq", ".alive"))]
+
+PERMISSIONS = {p["user"]: p for p in DEFINITIONS["permissions"]}
+TOPIC_PERMISSIONS = {p["user"]: p for p in DEFINITIONS["topic_permissions"]}
+
+
+def _allowed(pattern: str, names: list[str]) -> set[str]:
+    """RabbitMQ gibi: desen adın bir yerinde bulunursa izin vardır."""
+    return {name for name in names if re.search(pattern, name)}
 
 
 @pytest.mark.parametrize("queue", EVENT_QUEUES)
@@ -62,3 +72,38 @@ def test_kuyruk_dinlemeyen_worker_larin_alive_kuyrugu_var() -> None:
 
 def test_alive_kuyruguna_olay_gitmez() -> None:
     assert not [b for b in DEFINITIONS["bindings"] if b["destination"].endswith(".alive")]
+
+
+def test_her_servisin_tek_bir_izin_satiri_var() -> None:
+    assert sorted(p["user"] for p in DEFINITIONS["permissions"]) == sorted(SERVICE_QUEUES)
+    # Parola repoya girmez. Kullanıcıları setup.sh açar, düzen dosyası yalnızca izin verir.
+    assert "users" not in DEFINITIONS
+
+
+@pytest.mark.parametrize("service", SERVICE_QUEUES)
+def test_servis_yalnizca_kendi_kuyrugunu_okur(service: str) -> None:
+    permission = PERMISSIONS[service]
+    others = [f"{SERVICE_QUEUES[service]}.x", f"x.{SERVICE_QUEUES[service]}", *EXCHANGES]
+
+    assert _allowed(permission["read"], [*QUEUES, *others]) == {SERVICE_QUEUES[service]}
+    # Kuyruk ve exchange açamaz, silemez.
+    assert _allowed(permission["configure"], [*QUEUES, *others, "yeni"]) == set()
+
+
+@pytest.mark.parametrize("service", SERVICE_QUEUES)
+def test_servis_yalnizca_kendi_olay_turlerini_gonderir(service: str) -> None:
+    own = {event for event, producer in PRODUCERS.items() if producer == service}
+    # amq.default, kuyruğa adıyla doğrudan mesaj bırakılan exchange'dir.
+    targets = [*EXCHANGES, *QUEUES, "amq.default", "amq.topic", "codit.events.x"]
+
+    writable = _allowed(PERMISSIONS[service]["write"], targets)
+
+    assert writable == ({"codit.events"} if own else set())
+    if not own:
+        return
+    # Olay türü izni hiç yazılmamış kullanıcı her türü gönderebilir.
+    topic = TOPIC_PERMISSIONS[service]
+    near = [change for e in own for change in (f"{e}.x", f"x.{e}", e.replace(".", "x"))]
+    assert topic["exchange"] == "codit.events"
+    assert _allowed(topic["write"], [*PRODUCERS, *near]) == own
+    assert _allowed(topic["read"], list(PRODUCERS)) == set()

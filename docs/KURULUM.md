@@ -291,6 +291,7 @@ Bunlar kaybolursa veri kaybolmaz, yenisi üretilir. Çoğunda `.env`'i değişti
 | `*_APP_DB_PASSWORD` | Aşağıda | Servisler yeniden açılır. |
 | `POSTGRES_PASSWORD` ve diğer `*_DB_PASSWORD` | Önce PostgreSQL'in içinde değiştir, sonra `.env`'i güncelle ([PostgreSQL](../infra/README.md#postgresql)) | Servisler yeniden açılır. |
 | `RABBITMQ_PASSWORD` | Aşağıda | Servisler yeniden açılır. |
+| Diğer `*_RABBITMQ_PASSWORD` satırları | `up -d` yeter, `rabbitmq-setup` adımı yeni parolaları yazar | Yok |
 | `KEYCLOAK_*_CLIENT_SECRET` | Aşağıda | O arada yeni giriş yapılamaz. |
 | `KEYCLOAK_ADMIN_PASSWORD` | Aşağıda | Yok |
 

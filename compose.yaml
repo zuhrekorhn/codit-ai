@@ -91,7 +91,8 @@ services:
       retries: 10
     restart: unless-stopped
 
-  # RabbitMQ açıldıktan sonra bir kez çalışır ve kuyrukları dosyadan kurar, sonra kapanır.
+  # RabbitMQ açıldıktan sonra bir kez çalışır, servislerin kullanıcılarını açar ve kuyrukları
+  # dosyadan kurar, sonra kapanır.
   # Düzeni RabbitMQ'nun kendisine açılışta yükletmiyorum, çünkü o zaman RabbitMQ
   # giriş kullanıcısını açmıyor. Yükleme her seferinde tekrar yapılabilir, var olanı bozmaz.
   rabbitmq-setup:
@@ -101,15 +102,16 @@ services:
         condition: service_healthy
     environment:
       RABBITMQADMIN_PASSWORD: ${RABBITMQ_PASSWORD}
-    command:
-      - sh
-      - -c
-      - >-
-        rabbitmqadmin --non-interactive --host rabbitmq --username codit
-        --password "$$RABBITMQADMIN_PASSWORD"
-        definitions import --file /etc/rabbitmq/definitions.json
+      ACCOUNT_RABBITMQ_PASSWORD: ${ACCOUNT_RABBITMQ_PASSWORD:?.env dosyasında ACCOUNT_RABBITMQ_PASSWORD yok}
+      CHAT_RABBITMQ_PASSWORD: ${CHAT_RABBITMQ_PASSWORD:?.env dosyasında CHAT_RABBITMQ_PASSWORD yok}
+      MODEL_RABBITMQ_PASSWORD: ${MODEL_RABBITMQ_PASSWORD:?.env dosyasında MODEL_RABBITMQ_PASSWORD yok}
+      BILLING_RABBITMQ_PASSWORD: ${BILLING_RABBITMQ_PASSWORD:?.env dosyasında BILLING_RABBITMQ_PASSWORD yok}
+      USAGE_RABBITMQ_PASSWORD: ${USAGE_RABBITMQ_PASSWORD:?.env dosyasında USAGE_RABBITMQ_PASSWORD yok}
+      MEDIA_JOBS_RABBITMQ_PASSWORD: ${MEDIA_JOBS_RABBITMQ_PASSWORD:?.env dosyasında MEDIA_JOBS_RABBITMQ_PASSWORD yok}
+    command: ["bash", "/etc/rabbitmq/setup.sh"]
     volumes:
-      # Kuyruklar, bağlantılar ve ölü mektup kuyrukları bu dosyada tanımlı.
+      - ./infra/rabbitmq/setup.sh:/etc/rabbitmq/setup.sh:ro
+      # Kuyruklar, bağlantılar, ölü mektup kuyrukları ve servislerin izinleri bu dosyada tanımlı.
       - ./infra/rabbitmq/definitions.json:/etc/rabbitmq/definitions.json:ro
     restart: "no"
 
