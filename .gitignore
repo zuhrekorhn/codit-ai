@@ -33,3 +33,6 @@ build/
 .idea/
 .DS_Store
 Thumbs.db
+
+# Veritabanı yedekleri (scripts/db_backup.py)
+backups/
